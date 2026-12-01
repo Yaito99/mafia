@@ -1,36 +1,132 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mafia
 
-## Getting Started
+Online multiplayer Mafia for a table of people **sitting in the same room**,
+each on their own phone. The app replaces the human moderator: it deals roles,
+runs the night privately, sequences the phases, and tallies the votes. There is
+no chat — discussion happens out loud.
 
-First, run the development server:
+Next.js 16 · React 19 · Tailwind 4 · shadcn/ui · Framer Motion · Supabase (Postgres +
+Realtime + anonymous auth).
+
+## Docs
+
+| | |
+| --- | --- |
+| [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | Rules, the co-located adaptations, phase machine, schema, RLS |
+| [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) | Noir palette, type, mobile constraints, the 20 avatar prompts |
+| [supabase/README.md](supabase/README.md) | Backend setup, in order |
+
+The single most important section is **GAME_DESIGN.md §2.7**, the night secrecy
+protocol. Because everyone can see everyone, the threat model is *behavioural*,
+not network: if only the mafia, doctor and officer touch their phones at night,
+the roles are obvious by night one. Read it before changing anything under
+`src/components/game/`.
+
+## Setup
+
+1. **Enable anonymous sign-in** — Supabase → Authentication → Sign In /
+   Providers → Anonymous sign-ins. Players have no credentials, but RLS needs a
+   real `auth.uid()`, and a persisted session is what lets a backgrounded phone
+   rejoin its own seat. Nothing works without this.
+2. **Enable pg_cron** (optional) — Database → Extensions. Powers the phase
+   watchdog for rooms nobody is watching. Skipped cleanly if absent.
+3. **Run the migrations** — paste [supabase/all_migrations.sql](supabase/all_migrations.sql)
+   into the SQL editor, or run `supabase/migrations/*.sql` in order.
+4. **Configure env** — copy `.env.local.example` to `.env.local` and fill in the
+   project URL and the **publishable** key.
+
+```bash
+npm install
+npm run check:db     # verifies auth, tables, functions, and role secrecy
+npm run dev
+```
+
+`check:db` names the exact remedy for whatever is missing, and asserts that
+`player_secrets` is unreadable by a non-member and that `players` has no `role`
+column. Run it after any change to the SQL.
+
+## Reviewing screens — `/mock`
+
+```bash
+npm run dev    # then open http://localhost:3000/mock
+```
+
+Every screen and every state of it, in a 390×844 phone frame, with no backend
+and no game in progress. 49 scenes: entry, settings (valid and invalid), lobby
+(empty through all-ready, host and guest), all four role cards, all five night
+screens plus the refusal and the dead view, the morning reveal animation in all
+three outcomes, every morning-card variant, voting (open, cast, abstained,
+secret ballot, final ten seconds, dead), both verdicts, both endings, and the
+individual pieces.
+
+Two controls worth knowing:
+
+- **Reveal secrets** forces every press-and-hold open at once, so the four role
+  card faces and the nine morning cards can be read side by side.
+- **Contact sheet** renders all 49 at once, for spotting a regression across
+  the whole app after a token change.
+
+Some scenes are live, not stills: the night carousel really swipes and moves
+its selection, the morning reveal really animates (reload to replay it), votes
+really update the tally badges, and steppers really step.
+
+The gallery renders **the same components the game renders** — see the view /
+screen split below — so it cannot drift into a lookalike. `/mock` 404s in a
+production build.
+
+## Testing a real game
+
+Five players minimum. Rather than driving five browsers, run bots:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# browser: enter a name -> Create Room -> set Players to 5 -> Create
+npm run bots -- ABC234 4     # the 6-char code from the lobby
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The bots are genuine separate anonymous users going through the same PostgREST
+API as a browser — no privileged key, no RLS bypass. They ready up, submit a
+night action every night, and vote every day, and they log the role each was
+dealt so you can verify resolution end to end. They also call `advance_phase`
+when a deadline passes, so the game progresses with no browser watching.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+If you do want real browser sessions, note that multiple incognito windows in
+one browser **share a cookie jar** and are therefore the same player. Use
+separate profile directories instead:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+chrome.exe --user-data-dir=C:\temp\mafia5 http://localhost:3000
+```
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/app/                  routes; the room screens are thin Suspense wrappers
+src/app/mock/             the screen gallery (dev only)
+src/components/game/      role card, night carousel, vote, reveal, log
+src/components/lobby/     lobby, profile editor, settings
+src/components/mock/      phone frame, gallery chrome, scene catalogue
+src/components/shared/    player tile, hold-to-reveal, phase banner, config form
+src/lib/game/             pure logic: roles, config validation, phases
+src/lib/hooks/            room snapshot, phase clock, wake lock
+src/lib/mock/             deterministic fixtures
+supabase/migrations/      schema, functions, RLS, realtime, cron
+scripts/                  check:db, bots
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Three invariants worth knowing before you edit
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Screens are split into a view and a wrapper.** `*-view.tsx` is pure: props in,
+callbacks out, no Supabase, no routing, no clock. `*-screen.tsx` reads the room
+and supplies the write callbacks. All layout and all state-dependent rendering
+belongs in the view, because that is what `/mock` renders. Put UI in a screen
+and the gallery stops telling the truth about it.
 
-## Deploy on Vercel
+**Clients can only read.** Every table is `SELECT`-only under RLS; every
+mutation goes through a `SECURITY DEFINER` function. `src/types/database.ts` types
+`Insert`/`Update` as empty on purpose.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Roles live in `player_secrets`, not on `players`.** Postgres RLS is row-level,
+not column-level, so a `players` table containing `role` could never be safely
+published to Realtime for the lobby list. The split makes secrecy structural.
+`player_secrets` is deliberately absent from the Realtime publication.

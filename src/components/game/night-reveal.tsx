@@ -1,0 +1,450 @@
+"use client";
+
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { PlayerAvatar } from "@/components/shared/player-avatar";
+import {
+  gridScale,
+  PlayerGrid,
+  type GridScale,
+} from "@/components/shared/player-grid";
+import {
+  useVerdictWindow,
+  verdictFrame,
+  type OfficerVerdict,
+} from "@/components/game/officer-verdict";
+import { useT } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
+import type { Player } from "@/types/database";
+
+/**
+ * The morning reveal, told entirely in motion. No caption anywhere.
+ *
+ * In the game it plays once, on arrival. In /mock it waits for the gallery's
+ * own trigger — see MockManualReveal below, because a gallery where every
+ * morning scene launches an animation the moment you select it is unusable.
+ *
+ *   1. A highlight walks randomly across the table and slows to a stop.
+ *   2. The chosen card lifts out of the grid and grows to the centre of the
+ *      screen over a dimmed backdrop.
+ *   3. A red slash cuts across it and they fall — grey, struck through.
+ *   4. If the doctor got there first, the grey lifts: green light sweeps up
+ *      through the card and the cut heals shut.
+ *   5. The card settles back into its slot in the grid.
+ *
+ * A save is not a different ending, it is the same ending undone — the table
+ * watches the kill land before it sees it reversed.
+ *
+ * Steps 2 and 5 are one shared-layout transition: the grid card and the centred
+ * card are the same `layoutId`, and only ever one of them is mounted, so Framer
+ * Motion interpolates position and size in both directions. That is why there
+ * is no AnimatePresence around the card itself — an exit animation would fight
+ * the layout projection. The backdrop fades separately.
+ *
+ * Public and byte-identical on every screen, which is why it may use colour at
+ * all: a mafia and a villager watch the same thing, so it leaks nothing
+ * behavioural. The red and green are their own tokens, deliberately NOT the
+ * mafia and doctor role colours. docs/ART_DIRECTION.md §1.
+ *
+ * Nothing here decides anything. The outcome already resolved server-side;
+ * this only paces how the table finds out.
+ */
+
+type Phase =
+  | "idle"
+  | "cycling"
+  | "focus"
+  | "slash"
+  | "fallen"
+  | "revived"
+  | "done";
+
+/** Highlight hops, ramping fast to slow so it reads as "settling". */
+const STEPS = 20;
+/** Beat on the target before it lifts, so the landing registers. */
+const SETTLE_MS = 300;
+const GROW_MS = 440;
+const SLASH_MS = 520;
+/** Long enough that the death lands before it is taken back. */
+const FALLEN_MS = 850;
+const REVIVE_MS = 1250;
+/** Hold the finished state centred before dropping back into the grid. */
+const LINGER_MS = 900;
+
+function hopDelay(i: number): number {
+  const t = i / (STEPS - 1);
+  return 40 + 240 * t * t;
+}
+
+/**
+ * Holds the reveal until the gallery asks for it, instead of playing it on
+ * mount.
+ *
+ * /mock only. Selecting a morning scene would otherwise launch a two-second
+ * animation every time, and the contact sheet would launch all of them at
+ * once — you could never look at the grid underneath.
+ *
+ * The trigger itself lives in the gallery chrome, outside the phone frame, and
+ * reaches the reveal by bumping `run`. Nothing may be added to the inside of a
+ * phone that a player would not see: the frame has to be exactly their screen.
+ *
+ * A provider rather than a prop, for the same reason as MockForceReveal: the
+ * game screens never wrap anything in a component called `MockManualReveal`,
+ * so the real reveal cannot be accidentally disarmed while editing game UI.
+ */
+interface ManualReveal {
+  manual: boolean;
+  /** Each bump plays the sequence once. */
+  run: number;
+}
+
+const ManualRevealContext = createContext<ManualReveal>({
+  manual: false,
+  run: 0,
+});
+
+export function MockManualReveal({
+  run,
+  children,
+}: {
+  run: number;
+  children: React.ReactNode;
+}) {
+  const value = useMemo(() => ({ manual: true, run }), [run]);
+
+  return (
+    <ManualRevealContext.Provider value={value}>
+      {children}
+    </ManualRevealContext.Provider>
+  );
+}
+
+export function NightReveal({
+  players,
+  /** Whoever the mafia chose. The highlight lands here. */
+  targetId,
+  outcome,
+  verdict,
+  meId,
+  onSelectMe,
+  className,
+}: {
+  players: Player[];
+  targetId: string;
+  outcome: "killed" | "saved";
+  /**
+   * The officer's own result, framed on the investigated player's card once
+   * the reveal is out of the way. Null for every other role — this grid is
+   * otherwise byte-identical on every phone.
+   */
+  verdict?: OfficerVerdict | null;
+  /**
+   * Your own card is tappable here too, for your role — the morning grid is
+   * this component most days, so the gesture cannot live only in the plain
+   * grid. Ignored while the reveal is running: a tap then would open a card
+   * over the kill, and the cards are moving anyway.
+   */
+  meId?: string;
+  onSelectMe?: () => void;
+  className?: string;
+}) {
+  const { manual, run } = useContext(ManualRevealContext);
+  const [phase, setPhase] = useState<Phase>(manual ? "idle" : "cycling");
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const reduced = useReducedMotion();
+  const t = useT();
+
+  // What arms the sequence, and what replays it: the effect keys off `run`
+  // rather than off `phase`, which it also sets. In the game it is armed from
+  // the first render. In /mock it waits for the gallery's trigger — and waits
+  // again for the *next* press when a scene is selected after an earlier one,
+  // which is what the mount-time baseline is for. Without it, every morning
+  // scene would autoplay as soon as the trigger had been pressed once.
+  const [mountedAtRun] = useState(run);
+  const armed = !manual || run > mountedAtRun;
+
+  useEffect(() => {
+    const timers: number[] = [];
+    const at = (ms: number, fn: () => void) =>
+      timers.push(window.setTimeout(fn, ms));
+    const clear = () => {
+      // Named `timer`, not `t` — `t` is the dictionary in this component.
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+
+    // Nothing happens until asked — /mock only; in the game `armed` is true
+    // from the start.
+    if (!armed) return clear;
+
+    // Reduced motion gets the ending immediately: no shuffle, no modal, and no
+    // fake death it did not ask for. It stops at the outcome rather than at
+    // "done" so the slash and the green frame stay visible in the grid — the
+    // result still has to be legible without any animation.
+    if (reduced) {
+      // Scheduled rather than set inline: a synchronous setState in an effect
+      // body cascades an extra render before paint, which the React Compiler
+      // lint rightly rejects. One mechanism for every transition.
+      at(0, () => {
+        setHighlightId(targetId);
+        setPhase(outcome === "saved" ? "revived" : "fallen");
+      });
+      return clear;
+    }
+
+    const ids = players.map((p) => p.id);
+
+    // Back to the top of the sequence. Only does anything on a /mock replay —
+    // on the first run the phase is already "cycling" — and it is what lets the
+    // gallery's trigger interrupt a reveal that is still playing.
+    at(0, () => {
+      setHighlightId(null);
+      setPhase("cycling");
+    });
+
+    // Built here, not in a useMemo: picking at random during render would
+    // differ between the server and client pass and break hydration.
+    let elapsed = 0;
+    for (let i = 0; i < STEPS; i++) {
+      elapsed += hopDelay(i);
+      // The last hop is the real one. Everything before it is noise.
+      const id =
+        i === STEPS - 1
+          ? targetId
+          : (ids[Math.floor(Math.random() * ids.length)] ?? targetId);
+      at(elapsed, () => setHighlightId(id));
+    }
+
+    const focusAt = elapsed + SETTLE_MS;
+    const slashAt = focusAt + GROW_MS;
+    const fallenAt = slashAt + SLASH_MS;
+
+    at(focusAt, () => setPhase("focus"));
+    at(slashAt, () => setPhase("slash"));
+    at(fallenAt, () => setPhase("fallen"));
+
+    if (outcome === "saved") {
+      const revivedAt = fallenAt + FALLEN_MS;
+      at(revivedAt, () => setPhase("revived"));
+      at(revivedAt + REVIVE_MS, () => setPhase("done"));
+    } else {
+      at(fallenAt + FALLEN_MS + LINGER_MS, () => setPhase("done"));
+    }
+
+    return clear;
+  }, [players, targetId, outcome, reduced, armed, run]);
+
+  const revived = phase === "revived";
+  const cut = phase === "slash" || phase === "fallen" || revived;
+  const fallen = phase === "fallen" || revived;
+  const focused =
+    !reduced &&
+    (phase === "focus" || phase === "slash" || phase === "fallen" || revived);
+
+  /** While running, the animation owns the target's appearance. Otherwise the
+      real row does — so before it starts, and after it finishes, the grid
+      simply tells the truth. */
+  const animating = phase !== "idle" && phase !== "done";
+
+  // Held back until the reveal is not running: while it is, the table sits
+  // behind a dimmed backdrop and the attacked card carries the reveal's own
+  // red or green, so a verdict frame would either be unseen or be read as
+  // part of the killing. In /mock the reveal waits to be triggered, so the
+  // verdict shows on arrival and again after each replay.
+  //
+  // Reduced motion never leaves its outcome phase — there is no animation to
+  // wait out — so it arms immediately. On the one card that is both the
+  // attacked player and the investigated one, the verdict frame then replaces
+  // the reveal's own frame rather than following it; the morning card still
+  // carries both facts in words.
+  const verdictOpen = useVerdictWindow(
+    Boolean(verdict) && (reduced || !animating),
+  );
+
+  const target = players.find((p) => p.id === targetId);
+
+  // Cards grow to fill the morning screen, so a six-player table does not play
+  // its reveal out on thumbnails. See src/components/shared/player-grid.tsx.
+  const scale = gridScale(players.length);
+
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      <PlayerGrid>
+        {players.map((p) => {
+          const isTarget = p.id === targetId;
+
+          // The server already flipped is_alive, so mid-animation the victim
+          // would render grey before the slash lands. Let the animation drive
+          // the target while it runs, and the real row the rest of the time.
+          // Anyone who died on an earlier night stays grey throughout.
+          const dead =
+            isTarget && animating ? fallen && !revived : !p.is_alive;
+
+          const mine = Boolean(onSelectMe) && p.id === meId;
+
+          // The cell keeps its footprint while the card is away at the centre,
+          // so the grid does not reflow under the modal. Yours is the cell that
+          // is also a button — nothing inside RevealCard is interactive, so it
+          // nests legally.
+          const card =
+            isTarget && focused ? null : (
+              <RevealCard
+                layoutId={`night-reveal-${p.id}`}
+                player={p}
+                dead={dead}
+                highlighted={highlightId === p.id && phase === "cycling"}
+                cut={isTarget && cut}
+                revived={isTarget && revived}
+                scale={scale}
+                className={verdictFrame(verdict ?? null, verdictOpen, p.id)}
+              />
+            );
+
+          return mine ? (
+            <button
+              key={p.id}
+              type="button"
+              disabled={animating}
+              onClick={onSelectMe}
+              className={cn("hold-target h-full", scale.cell)}
+            >
+              {card}
+            </button>
+          ) : (
+            <div key={p.id} className={cn("h-full", scale.cell)}>
+              {card}
+            </div>
+          );
+        })}
+      </PlayerGrid>
+
+      <AnimatePresence>
+        {focused ? (
+          <motion.div
+            key="backdrop"
+            className="bg-ink-950/85 fixed inset-0 z-30 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      {/* Deliberately outside AnimatePresence — see the note above. */}
+      {focused && target ? (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+          <RevealCard
+            layoutId={`night-reveal-${target.id}`}
+            player={target}
+            dead={fallen && !revived}
+            cut={cut}
+            revived={revived}
+            scale={scale}
+            big
+          />
+        </div>
+      ) : null}
+
+      {/* Not rendered visually — the animation is the message. Present so a
+          screen reader still gets the outcome, since the reveal is otherwise
+          pure motion. */}
+      <p className="sr-only" aria-live="polite">
+        {phase === "idle" || phase === "cycling"
+          ? ""
+          : revived || (phase === "done" && outcome === "saved")
+            ? t.reveal.srSurvived(target?.nickname ?? t.common.someone)
+            : fallen || phase === "done"
+              ? t.reveal.srKilled(target?.nickname ?? t.common.someone)
+              : ""}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * One card, rendered either in the grid or centred and enlarged. Shared so the
+ * two states cannot drift, and so `layoutId` has an identical subtree to
+ * interpolate between.
+ */
+function RevealCard({
+  layoutId,
+  player,
+  dead,
+  highlighted = false,
+  cut,
+  revived,
+  scale,
+  big = false,
+  className,
+}: {
+  layoutId: string;
+  player: Player;
+  dead: boolean;
+  /** Where the roulette is right now, during the cycling phase only. */
+  highlighted?: boolean;
+  cut: boolean;
+  revived: boolean;
+  /** Grid geometry. Ignored while `big` — the centred card has its own size. */
+  scale: GridScale;
+  big?: boolean;
+  /** Last, so an officer verdict frame wins over the neutral border. */
+  className?: string;
+}) {
+  return (
+    <motion.div
+      layoutId={layoutId}
+      // Scale via Framer rather than a CSS class: layoutId already owns this
+      // element's transform, and a Tailwind `scale-*` would be overwritten by
+      // the layout projection mid-animation.
+      animate={{ scale: highlighted ? 1.06 : 1 }}
+      // Per property: the flight to centre is a long ease, but the roulette
+      // pops between cards every 40ms at the start and must not lag behind it.
+      transition={{
+        layout: { duration: GROW_MS / 1000, ease: [0.3, 0.9, 0.25, 1] },
+        scale: { duration: 0.1 },
+      }}
+      className={cn(
+        "bg-ink-900 border-ink-700 relative flex flex-col items-center justify-center overflow-hidden rounded-xl border",
+        big
+          ? "w-58 gap-4 rounded-2xl p-6"
+          : cn("h-full gap-1.5 p-2", scale.cell),
+        highlighted && "border-brass-500 bg-brass-500/10",
+        cut && !revived && "border-blood",
+        revived && "night-revive-frame",
+        className,
+      )}
+    >
+      <motion.div layout className={big ? "size-32" : scale.avatar}>
+        <PlayerAvatar
+          avatarId={player.avatar_id}
+          nickname={player.nickname}
+          dead={dead}
+          className="size-full"
+          // The tile grows to w-58/size-32 when it is the one being revealed.
+          sizes={big ? "128px" : scale.avatarSizes}
+          quality={big ? 90 : scale.avatarQuality}
+        />
+      </motion.div>
+
+      <motion.span
+        layout
+        className={cn(
+          "w-full truncate text-center leading-tight transition-colors duration-500",
+          big ? "text-lg" : scale.nickname,
+          dead ? "text-dead line-through" : "text-bone-50",
+        )}
+      >
+        {player.nickname}
+      </motion.span>
+
+      {cut ? (
+        <span
+          className={cn("night-slash", revived && "night-slash-heal")}
+          aria-hidden
+        />
+      ) : null}
+
+      {revived ? <span className="night-revive" aria-hidden /> : null}
+    </motion.div>
+  );
+}

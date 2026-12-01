@@ -1,26 +1,499 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Gaslight noir. See docs/ART_DIRECTION.md §1.
+
+   The app is dark-only — there is no light theme. It is played in a room with
+   other people, at low brightness, and the darkness is load-bearing: a bright
+   screen is readable from across a table.
+   --------------------------------------------------------------------------- */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-inter);
+  --font-heading: var(--font-oswald);
+  /* Arabic stand-ins for the two faces above. Applied by the `[lang="ar"]`
+     block at the end of this file, not by a utility. */
+  --font-sans-arabic: var(--font-cairo);
+  --font-heading-arabic: var(--font-kufi);
+
+  /* Surfaces */
+  --color-ink-950: #09090b;
+  --color-ink-900: #121214;
+  --color-ink-850: #18181b;
+  --color-ink-800: #1f1f23;
+  --color-ink-700: #27272a;
+  --color-ink-600: #3f3f46;
+
+  /* Text */
+  --color-bone-50: #fafaf9;
+  --color-bone-300: #a1a1aa;
+  --color-bone-500: #71717a;
+
+  /* Brass gaslight — the only warm colour in the chrome */
+  --color-brass-400: #e3be78;
+  --color-brass-500: #d4a24c;
+  --color-brass-600: #a87c32;
+
+  /* Role colours.
+     HARD RULE: these may appear ONLY on your own role card and on the endgame
+     reveal. Never in night or day UI — a neighbour glancing at a red-tinted
+     screen would out the mafia instantly. docs/GAME_DESIGN.md §2.7 rule 5. */
+  --color-role-mafia: #9b1c1c;
+  --color-role-officer: #3f6fa8;
+  --color-role-doctor: #2f7d63;
+  --color-role-villager: #6b6b74;
+
+  --color-dead: #52525b;
+
+  /* Morning reveal only (src/components/game/night-reveal.tsx).
+     Deliberately NOT derived from --color-role-mafia / --color-role-doctor:
+     role colours stay confined to the role card and the endgame, and these two
+     must not start standing in for them. Legal here because the reveal is
+     public and byte-identical on every screen, so it leaks nothing. */
+  --color-blood: #b91c1c;
+  --color-saved: #15803d;
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root,
+.dark {
+  --background: #09090b;
+  --foreground: #fafaf9;
+  --card: #121214;
+  --card-foreground: #fafaf9;
+  --popover: #18181b;
+  --popover-foreground: #fafaf9;
+  --primary: #d4a24c;
+  --primary-foreground: #1a1206;
+  --secondary: #1f1f23;
+  --secondary-foreground: #fafaf9;
+  --muted: #1f1f23;
+  --muted-foreground: #a1a1aa;
+  --accent: #1f1f23;
+  --accent-foreground: #fafaf9;
+  --destructive: #dc2626;
+  --border: #27272a;
+  --input: #1f1f23;
+  --ring: #d4a24c;
+  --radius: 0.625rem;
+
+  --chart-1: #d4a24c;
+  --chart-2: #9b1c1c;
+  --chart-3: #3f6fa8;
+  --chart-4: #2f7d63;
+  --chart-5: #6b6b74;
+
+  --sidebar: #121214;
+  --sidebar-foreground: #fafaf9;
+  --sidebar-primary: #d4a24c;
+  --sidebar-primary-foreground: #1a1206;
+  --sidebar-accent: #1f1f23;
+  --sidebar-accent-foreground: #fafaf9;
+  --sidebar-border: #27272a;
+  --sidebar-ring: #d4a24c;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    /* Never bounce-scroll or rubber-band; this is an app, not a document. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    /* Large uniform dark fields read as flat without a little noise. */
+    background-image: radial-gradient(
+      ellipse 80% 50% at 50% -10%,
+      rgba(212, 162, 76, 0.06),
+      transparent 70%
+    );
+  }
+
+  /* Countdowns must not reflow as digits change. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* Applied to every press-and-hold target. Without this, a long press on
+     mobile opens the context menu / text selection and eats the gesture.
+     docs/ART_DIRECTION.md §4. */
+  .hold-target {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  /* Dead players are present but inert. The transition is what makes the
+     morning reveal's grey-out read as something happening rather than a
+     re-render. */
+  .is-dead {
+    filter: grayscale(1);
+    opacity: 0.4;
+    transition:
+      filter 600ms ease-out,
+      opacity 600ms ease-out;
+  }
+
+  /* --- Morning reveal ----------------------------------------------------
+     Red cut, then the fall (.is-dead, above). If the doctor got there first,
+     the grey lifts and the revive plays over the top: green light sweeps up
+     through the card while the cut fades out.
+
+     prefers-reduced-motion resolves each of these to its FINAL state rather
+     than removing it — the outcome has to stay visible either way. */
+
+  .night-slash {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .night-slash::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -12%;
+    width: 124%;
+    height: 2px;
+    transform-origin: left center;
+    transform: translateY(-50%) rotate(-33deg) scaleX(0);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--color-blood) 18%,
+      #ef4444 50%,
+      var(--color-blood) 82%,
+      transparent
+    );
+    box-shadow: 0 0 12px color-mix(in oklab, var(--color-blood) 70%, transparent);
+    animation: night-slash-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+
+  @keyframes night-slash-in {
+    to {
+      transform: translateY(-50%) rotate(-33deg) scaleX(1);
+    }
+  }
+
+  /* The cut heals shut: holds its full length and fades, so the slash does not
+     simply blink out of existence when the revive starts. */
+  .night-slash-heal::after {
+    animation: night-slash-heal 620ms ease-out forwards;
+  }
+
+  @keyframes night-slash-heal {
+    from {
+      transform: translateY(-50%) rotate(-33deg) scaleX(1);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-50%) rotate(-33deg) scaleX(1);
+      opacity: 0;
+    }
+  }
+
+  /* Green light rising through the card. The upward direction is the point —
+     it reads as being brought back up, not merely highlighted. */
+  .night-revive {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  /* The bright leading edge is a hard stop in the gradient rather than a
+     second element, so it rides up with the sweep without needing the card's
+     height hard-coded into a keyframe. */
+  .night-revive::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-saved) 85%, transparent) 0%,
+      color-mix(in oklab, var(--color-saved) 35%, transparent) 58%,
+      #bbf7d0 72%,
+      #4ade80 75%,
+      transparent 78%
+    );
+    mix-blend-mode: screen;
+    animation: night-revive-sweep 1000ms cubic-bezier(0.25, 0.9, 0.25, 1)
+      forwards;
+  }
+
+  @keyframes night-revive-sweep {
+    0% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    18% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-105%);
+      opacity: 0;
+    }
+  }
+
+  /* The card's own frame flares green and then settles back to neutral, so a
+     revived player ends up looking alive rather than permanently marked. */
+  .night-revive-frame {
+    animation: night-revive-frame 1250ms ease-out forwards;
+  }
+
+  @keyframes night-revive-frame {
+    0% {
+      border-color: var(--color-saved);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-saved) 90%, transparent);
+    }
+    30% {
+      border-color: #4ade80;
+      box-shadow: 0 0 24px 5px
+        color-mix(in oklab, var(--color-saved) 70%, transparent);
+    }
+    100% {
+      border-color: var(--color-ink-700);
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  /* --- Officer verdict ---------------------------------------------------
+     The investigated player's card, framed red (mafia) or green (not mafia)
+     on the officer's morning grid and nobody else's. It flares, holds, and
+     fades back to the neutral frame — a card that stops being marked rather
+     than one whose mark blinks out.
+
+     The 5s duration is the exposure window itself, and it is mirrored by
+     VERDICT_MS in src/components/game/officer-verdict.tsx, which unmounts
+     the class. Change both together, or the frame will fade early and sit
+     invisible, or vanish mid-glow.
+
+     Colours come from the public reveal's tokens on purpose: --color-blood
+     and --color-saved are not the mafia and doctor role colours, so nothing
+     here teaches a watcher what a role colour looks like.
+     docs/ART_DIRECTION.md §1, docs/GAME_DESIGN.md §2.7 rule 7. */
+
+  .verdict-mafia {
+    --verdict: var(--color-blood);
+    --verdict-hot: #ef4444;
+  }
+
+  .verdict-clear {
+    --verdict: var(--color-saved);
+    --verdict-hot: #4ade80;
+  }
+
+  .verdict-frame {
+    animation: verdict-frame 5000ms ease-out forwards;
+  }
+
+  @keyframes verdict-frame {
+    0% {
+      border-color: var(--color-ink-700);
+      box-shadow: 0 0 0 0 transparent;
+    }
+    6% {
+      border-color: var(--verdict-hot);
+      box-shadow: 0 0 22px 4px
+        color-mix(in oklab, var(--verdict) 65%, transparent);
+    }
+    16%,
+    84% {
+      border-color: var(--verdict);
+      box-shadow: 0 0 12px 2px
+        color-mix(in oklab, var(--verdict) 40%, transparent);
+    }
+    100% {
+      border-color: var(--color-ink-700);
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  /* --- Out of the game ---------------------------------------------------
+     The screen of a player who has been killed, for the rest of the game.
+     Paired with src/components/game/death-curtain.tsx.
+
+     Two parts, because one would not be enough:
+
+     `.dead-page` is the grey field, fixed and full-bleed. It cannot be a
+     background on <main>: `body` carries a warm brass glow (see the rule
+     above), that glow is painted *beneath* the column, and a filter on an
+     element never touches what is behind it — the one warm thing on the
+     screen would be the one thing that survived. A negative z-index puts the
+     field above the canvas and below everything in the column. The curtain
+     wears the same class, which is why it is opaque enough to hide a screen.
+
+     `.dead-view` drains the column itself. Long transition so the colour
+     visibly leaves rather than cutting, which is the whole point: it plays
+     once, behind the curtain, and after that the class is simply always on.
+
+     `filter` makes <main> the containing block for any `position: fixed`
+     descendant. On a phone that is the same box as the viewport, so the
+     morning reveal — the only fixed thing inside — still covers the screen
+     it is centred in. The curtain is deliberately NOT inside <main> for this
+     reason: a tall day column would carry it off the top of the screen.
+
+     This leaks nothing. Who is dead is public (docs/GAME_DESIGN.md §2.7), so
+     a grey screen says only what a glance at the table already says. */
+  .dead-page {
+    background-color: #0c0c0e;
+    background-image: radial-gradient(
+      ellipse 90% 55% at 50% 0%,
+      rgba(82, 82, 91, 0.2),
+      transparent 70%
+    );
+  }
+
+  .dead-view {
+    filter: grayscale(1);
+    transition: filter 1400ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .is-dead {
+      transition: none;
+    }
+    /* Grey either way — only the draining is motion. */
+    .dead-view {
+      transition: none;
+    }
+    .night-slash::after {
+      animation: none;
+      transform: translateY(-50%) rotate(-33deg) scaleX(1);
+    }
+    /* Revived: the cut is gone and the sweep has already passed, i.e. alive. */
+    .night-slash-heal::after,
+    .night-revive::before {
+      animation: none;
+      opacity: 0;
+    }
+    .night-revive-frame {
+      animation: none;
+      border-color: var(--color-saved);
+    }
+    /* No flare and no fade, but the verdict still has to be legible: a flat
+       frame for as long as the class is mounted. */
+    .verdict-frame {
+      animation: none;
+      border-color: var(--verdict);
+    }
+  }
+
+  .font-display {
+    font-family: var(--font-oswald), var(--font-inter), sans-serif;
+  }
+
+  /* Marks a string that is Latin whatever the interface language is: the room
+     code, and the field it is typed into. Both are drawn from A–Z and 2–9, both
+     get read aloud across a table, and both keep their wide display tracking in
+     Arabic — which the rule at the end of this file would otherwise strip. */
+  .latin {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Arabic
+   ---------------------------------------------------------------------------
+   Unlayered on purpose. These override Tailwind utilities (`font-display`,
+   `tracking-*`) that a component applies directly, and an unlayered rule beats
+   anything inside a layer regardless of specificity — so this works without
+   !important and without guessing at utility specificity.
+
+   Matched on `[lang="ar"]` rather than `:root[lang="ar"]` so they apply to a
+   nested subtree that declares the language too — which is how the /mock
+   gallery shows an English and an Arabic phone side by side. On a real screen
+   the only match is <html>, set by the inline script in src/app/layout.tsx
+   before first paint and kept in step by the provider.
+   --------------------------------------------------------------------------- */
+
+[lang="ar"] {
+  font-family: var(--font-sans-arabic), var(--font-inter), sans-serif;
+}
+
+[lang="ar"] .font-display {
+  font-family: var(--font-heading-arabic), var(--font-sans-arabic), sans-serif;
+}
+
+/* Arabic is a joined script: letter-spacing pries the glyphs apart at the
+   joins and the word stops being readable as a word. The display face leans
+   hard on `tracking-widest` and `tracking-[0.25em]`, so every one of those has
+   to come back off in Arabic.
+
+   Scoped around `.latin` so the room code keeps its spacing, and around
+   `.tabular` so the countdown keeps its figures aligned. Both of those are
+   digits and Latin capitals, which letter-spacing does no harm to. */
+[lang="ar"] :not(.latin, .tabular, .latin *) {
+  letter-spacing: normal;
+}
+
+/* `uppercase` is a no-op on Arabic, but `leading-none` is not: the display
+   sizes assume Latin caps with nothing above them, and Arabic puts a hamza and
+   the dots of a tāʾ up there. Give the headings somewhere to put them.
+
+   Excludes the room code and the countdown — both are Latin or digits, both sit
+   in tight vertical slots that were measured against `leading-none`. */
+[lang="ar"] .font-display:not(.latin, .tabular) {
+  line-height: 1.3;
 }
