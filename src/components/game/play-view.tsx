@@ -93,8 +93,9 @@ export function PlayView({
 }: PlayViewProps) {
   const t = useT();
 
-  // Your own card first, on every screen that lists the table. One position is
-  // always yours, which is what makes tapping it for your role learnable.
+  // Your own card first in every grid. One position is always yours, which is
+  // what makes tapping it for your role learnable. The night carousel is the
+  // exception — see below.
   const players = meFirst(seated, me.id);
 
   // Open while you are looking at your own card. Tap it, tap anywhere to close.
@@ -221,11 +222,15 @@ export function PlayView({
           <RoleCard role={role} mafiaTeam={mafiaTeam} />
         )}
 
+        {/* Seat order, not `players`: the carousel opens on its first card, and
+            putting yourself there would make targeting yourself the one action
+            a hurried tap can reach. The night is the one screen where the
+            front of the list is a loaded position. */}
         {room.phase === "night" &&
           (me.is_alive ? (
             <NightPanel
               role={role}
-              players={players}
+              players={seated}
               myAction={myAction}
               onChoose={actions.choose}
             />

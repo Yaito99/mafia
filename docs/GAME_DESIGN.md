@@ -91,9 +91,10 @@ get it back. Pressing it:
 A save is therefore not a different ending but **the same ending undone** — the table
 watches the kill land before it sees it reversed, which is where the drama is.
 
-**There is no caption.** The animation carries it, and the game log underneath says it in
-words for anyone who looked away. A screen-reader-only live region states the outcome,
-since the reveal is otherwise pure motion.
+**There is no caption.** The animation carries it, and from day one of playtesting
+nothing else does: the log that used to sit underneath it in words is now on the end
+screen only, so the morning is the grid and nothing but the grid. A screen-reader-only
+live region states the outcome, since the reveal is otherwise pure motion.
 
 Steps 2 and 5 are a single shared-layout transition (Framer Motion `layoutId`): the grid
 card and the centred card are the same id and only one is ever mounted, so the flight is
@@ -103,9 +104,10 @@ Until pressed, and once finished, the grid simply shows the real state of the ta
 animation owns the target's appearance only while it is running. It can be replayed any
 number of times.
 
-The animation decides nothing — the outcome already resolved server-side, and the game
-log says the same thing in words whether or not it ever plays. `prefers-reduced-motion`
-skips the shuffle and the modal entirely and resolves straight to the outcome.
+The animation decides nothing — the outcome already resolved server-side, and the grid
+underneath settles to the true state of the table whether or not it ever plays.
+`prefers-reduced-motion` skips the shuffle and the modal entirely and resolves straight
+to the outcome.
 
 Colour is permitted here, which it is not at night, because the reveal is public and
 byte-identical on every screen: a mafia and a villager watch the same thing, so it leaks
@@ -157,11 +159,25 @@ Seven rules, all mandatory:
 6. **Press-and-hold reveals anything secret** — your role card, your mafia teammates,
    your night result. Release and it hides immediately. One uniform gesture, a minimal
    exposure window, and it looks the same regardless of who performs it or what they see.
+   *Under test:* in the day grids your own card is the first one and a **tap** on it
+   turns it face up, closing on a tap anywhere — the position is learned once and there
+   is no gesture to teach. It keeps the half of this rule that matters most co-located
+   (every role does the identical thing, so the gesture is not a tell) and spends the
+   half that says the window is only as long as a thumb.
 7. **Private results are delivered identically to everyone.** Each morning *every* player
    receives one "last night" card to hold and read. The officer's reads
    `MAFIA` / `NOT MAFIA`; the doctor's confirms whether their protection mattered; the
    villager's says something atmospheric and useless. Same card, same animation, same
    gesture, same duration.
+
+> **Under test: the morning card is currently off the screen entirely.** The screens are
+> being played before they are finished, and the first thing playtesting took out was the
+> prose — the morning card and the public log both. What is left is the grid, the reveal
+> animation, and the officer's verdict frame, which carry the same facts without a
+> sentence to read. `MorningCard` and `GameLog` still exist and are still in /mock, so
+> whatever the table turns out to actually need comes back one line at a time rather than
+> all at once. Rule 7 stands as written for whatever does come back: whatever one player
+> gets in the morning, every player gets.
 
 > **Exception to rule 7, accepted deliberately: the officer's verdict frame.** The
 > officer's morning does not only read `MAFIA` / `NOT MAFIA` as a sentence — the
@@ -196,9 +212,12 @@ swipe the real answer.
 > mitigations are the same ones in rule 6's note: low brightness, phone held close, and
 > the convention that you do not look at your neighbour's screen.
 
-**No role card at night.** The compact hold-to-reveal role card sits at the bottom of the
-day phases only. At night it would be a second hold target competing with the action, and
-a third for mafia alongside the teammate panel.
+**No role card at night.** At night a role card would be a second hold target competing
+with the action, and a third for mafia alongside the teammate panel. Of the day phases,
+only `DAY_VOTE` still carries the compact hold-to-reveal card at the bottom of the
+screen: it is the one day screen whose grid is a target picker, so a tap on your own card
+there is a vote for yourself and cannot also be how you check your role. The morning and
+the verdict get theirs from their own card in the grid (rule 6).
 
 **Residual risks, not solvable in software:** shoulder-surfing and face-reading.
 Mitigations are physical — low screen brightness (the UI is near-black by design), phone
@@ -539,8 +558,8 @@ Visual specification for each of these lives in `ART_DIRECTION.md` §5.
 | `/` | Entry | Create Room / Join Room. Join expands to a 6-box code input. |
 | `/` + drawer | Room Settings | Host only, on create. Player count, per-role counts with steppers, phase timers, toggles. Live validation summary. |
 | `/room/[code]` | Lobby | Room code as hero, tap to copy. Player grid with avatars and ready pips. Tap your own tile to edit nickname and pick from the 20 avatars. Ready button. Host start button. |
-| `/room/[code]/play` | Game | Phase banner, countdown, player grid, hold-to-reveal role card, action panel, public log. Covers `ROLE_REVEAL` through `DAY_RESULT`. |
-| `/room/[code]/end` | Endgame | Winner, full role reveal for every player, rematch button. |
+| `/room/[code]/play` | Game | Phase banner, countdown, player grid with your own card first, action panel, morning reveal. Your role from tapping your own card — or, on `DAY_VOTE`, from the compact hold-to-reveal card. Covers `ROLE_REVEAL` through `DAY_RESULT`. |
+| `/room/[code]/end` | Endgame | Winner, full role reveal for every player, the game log in full, rematch button. |
 
 ## 9. Build order
 

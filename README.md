@@ -59,16 +59,20 @@ three outcomes, every morning-card variant, voting (open, cast, abstained,
 secret ballot, final ten seconds, dead), both verdicts, both endings, and the
 individual pieces.
 
-Two controls worth knowing:
+Three controls worth knowing:
 
 - **Reveal secrets** forces every press-and-hold open at once, so the four role
   card faces and the nine morning cards can be read side by side.
+- **Play the reveal** plays the morning animation in whatever is on stage, and
+  again on every press. It lives in the header rather than inside the phone on
+  purpose: nothing may be added to the inside of a frame that a real player
+  would not see, or the frame stops being an honest preview of their screen.
 - **Contact sheet** renders all 49 at once, for spotting a regression across
   the whole app after a token change.
 
 Some scenes are live, not stills: the night carousel really swipes and moves
-its selection, the morning reveal really animates (reload to replay it), votes
-really update the tally badges, and steppers really step.
+its selection, the morning reveal really animates, votes really update the
+tally badges, and steppers really step.
 
 The gallery renders **the same components the game renders** — see the view /
 screen split below — so it cannot drift into a lookalike. `/mock` 404s in a
