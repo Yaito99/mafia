@@ -130,6 +130,13 @@ export const ar: Dictionary = {
     // Phrased as a label rather than "N ready", which would need agreement.
     readyCount: (ready: number) => `المستعدون: ${ready}`,
     emptySeat: "فارغ",
+    bot: "آلي",
+    addBot: "أضف لاعبًا آليًا",
+    removeBot: "إزالة اللاعب الآلي",
+    botNames: [
+      "سالم", "وردة", "نادر", "هند", "برهان", "سمر", "عمر", "لينا",
+      "غسان", "ميرا", "داود", "أسماء", "هاني", "رنا",
+    ],
     ready: "أنا مستعد",
     notReady: "غير مستعد",
     start: "ابدأ اللعبة",

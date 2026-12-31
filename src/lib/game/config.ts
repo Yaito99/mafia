@@ -42,8 +42,8 @@ export const DEFAULT_TIMERS: RoomTimers = {
   // has to notice the card, learn the gesture, and read a role plus an ability
   // line. Mafia also read a teammate list. docs/GAME_DESIGN.md §4.
   role_reveal: 15,
-  night: 45,
-  day_discussion: 180,
+  night: 30,
+  day_discussion: 90,
   day_vote: 60,
   day_result: 15,
 };

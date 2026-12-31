@@ -58,6 +58,20 @@ export function LobbyScreen() {
       await rpc("leave_room");
       router.replace("/");
     },
+    addBot: async (nickname: string) => {
+      const { error } = await supabase().rpc("add_bot", {
+        p_room_id: roomId,
+        p_nickname: nickname,
+      });
+      if (error) throw error;
+    },
+    removeBot: async (playerId: string) => {
+      const { error } = await supabase().rpc("remove_bot", {
+        p_room_id: roomId,
+        p_player_id: playerId,
+      });
+      if (error) throw error;
+    },
     saveProfile: async (nickname: string, avatarId: number) => {
       const { error } = await supabase().rpc("set_profile", {
         p_room_id: roomId,

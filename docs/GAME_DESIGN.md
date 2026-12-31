@@ -327,6 +327,24 @@ officer or doctor.
 The floor of 2 living villagers exists so that a last surviving villager does not get a
 private, free role check every night by default.
 
+### 3.3 Bots
+
+The host can fill any empty seat with a bot from the lobby, and tap a bot to remove it.
+A bot is an ordinary `players` row with `is_bot` set: it is dealt a role and resolved by
+the same code as everyone else, and it is labelled in the lobby.
+
+- **They play inside Postgres**, from a trigger on `rooms` that fires as a phase opens
+  (`0013_bots.sql`). A locked host phone does not stop them, and no client learns their
+  roles.
+- **They choose at random among legal targets.** They do not deduce. Mafia bots share one
+  target and never vote for their own.
+- **People overrule them.** A human mafia's pick replaces the bots' target. If no human
+  mafia picks, the bots' target stands. A bot never writes a human's row, which would open
+  that player's night screen with a card already chosen (§2.7 rule 5).
+- **They vote as soon as voting opens,** so the people at the table have the last word.
+- **They never call the vote,** so the majority that ends the discussion is counted over
+  living people. With no person left alive, the discussion is cut to 15 seconds.
+
 ## 4. Phase machine
 
 ```
@@ -340,8 +358,8 @@ LOBBY ──all ready──> ROLE_REVEAL ──> NIGHT ──> DAY_DISCUSSION �
 | --- | --- | --- | --- |
 | `LOBBY` | — | — | Players join, edit profile, mark ready. Host sets config and starts. |
 | `ROLE_REVEAL` | 15s | no | Everyone holds their face-down card to read their role |
-| `NIGHT` | 45s | **no — see §2.7 rule 2** | All living players submit a target in parallel |
-| `DAY_DISCUSSION` | 180s | host only | Night outcome announced. Table argues out loud. |
+| `NIGHT` | 30s | **no — see §2.7 rule 2** | All living players submit a target in parallel |
+| `DAY_DISCUSSION` | 90s | host only | Night outcome announced. Table argues out loud. |
 | `DAY_VOTE` | 60s | yes, once all have voted | Living players vote to lynch, or abstain |
 | `DAY_RESULT` | 15s | no | Lynch outcome and role announced |
 | `ENDED` | — | — | Winner declared, all roles revealed |
@@ -375,7 +393,7 @@ Evaluated after every death:
 ## 5. Phase advancement without a cron job
 
 Vercel serverless cannot hold a timer, and Supabase cron granularity is too coarse for a
-45-second phase. So advancement is **lazy and idempotent**:
+30-second phase. So advancement is **lazy and idempotent**:
 
 1. `rooms.phase_ends_at` is written when a phase begins.
 2. Every client renders a countdown against it (corrected for clock skew by comparing
@@ -397,7 +415,7 @@ Two refinements:
 
   **This must never be applied to `NIGHT`.** Shortening the night when the last player
   submits leaks deliberation time to a table that can watch each other (§2.7 rule 2).
-  The night runs its full 45 seconds even if everyone submitted in the first five.
+  The night runs its full 30 seconds even if everyone submitted in the first five.
 - **Empty-room safety net.** A `pg_cron` job every 30s advances any room whose deadline
   passed more than 30s ago, so a room where everyone closed the app still terminates
   instead of sitting in limbo forever. This also covers the mobile case where every phone
@@ -453,7 +471,7 @@ rooms
 -- {
 --   "total_players": 8,
 --   "roles": { "mafia": 2, "officer": 1, "doctor": 1 },   -- villagers = remainder
---   "timers": { "role_reveal": 15, "night": 45, "day_discussion": 180,
+--   "timers": { "role_reveal": 15, "night": 30, "day_discussion": 90,
 --               "day_vote": 60, "day_result": 15 },
 --   "reveal_role_on_death": true,
 --   "secret_ballot": false,
@@ -468,6 +486,7 @@ players
   user_id     uuid                       -- auth.uid() from anonymous sign-in
   nickname    text
   avatar_id   int                         -- 1..20, unique within the room
+  is_bot      bool default false          -- seat played by the database (§3.3)
   is_ready    bool default false
   seat_order  int                         -- stable ordering; breaks mafia pick ties
   is_alive    bool default true
@@ -519,7 +538,8 @@ a direct insert.
 - `final_roles()` — every role, but only once `status = 'finished'`.
 - RPCs: `create_room`, `join_room`, `set_profile` (nickname + avatar), `toggle_ready`,
   `update_config` (host only), `start_game`, `submit_night_action`, `cast_vote`,
-  `advance_phase`, `force_advance` (host only), `set_pause` (host only), `rematch`.
+  `advance_phase`, `force_advance` (host only), `set_pause` (host only), `rematch`,
+  `add_bot` and `remove_bot` (host only).
 
 ### RLS notes
 - `night_actions` SELECT: your own row, **or** a `kill` row by a mafia when you are also

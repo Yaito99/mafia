@@ -37,6 +37,8 @@ works — rooms just need one live client to progress.
 0010_vote_calls.sql      "call the vote" petition (replaces the host-only skip)
 0011_pause.sql           host may freeze the game mid-phase
 0012_officer_verdict_target.sql  the investigated player's id, for the verdict frame
+0013_bots.sql            host may fill empty seats with bots; 30s night, 90s discussion
+0014_lock_internals.sql  stop players calling the resolution functions directly
 ```
 
 Order matters: `0005` revokes the blanket privileges Supabase grants on new

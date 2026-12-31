@@ -127,6 +127,14 @@ export const en = {
       `Players ${seated}/${total}`,
     readyCount: (ready: number) => `${ready} ready`,
     emptySeat: "empty",
+    bot: "Bot",
+    addBot: "Add bot",
+    removeBot: "Remove bot",
+    /** Given out in order, skipping any already at the table. */
+    botNames: [
+      "Sal", "Rosa", "Nico", "Ida", "Bruno", "Vera", "Otto", "Lena",
+      "Gus", "Mira", "Dov", "Esme", "Hank", "Ruth",
+    ],
     ready: "I'm ready",
     notReady: "Not ready",
     start: "Start Game",

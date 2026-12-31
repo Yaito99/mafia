@@ -40,6 +40,8 @@ export type Player = {
   seat_order: number;
   is_alive: boolean;
   is_host: boolean;
+  /** Played by the database. See supabase/migrations/0013_bots.sql. */
+  is_bot: boolean;
   joined_at: string;
 }
 
@@ -225,6 +227,15 @@ export interface Database {
         Returns: Room;
       };
       leave_room: { Args: { p_room_id: string }; Returns: void };
+      /** Host only, lobby only. See 0013_bots.sql. */
+      add_bot: {
+        Args: { p_room_id: string; p_nickname: string };
+        Returns: void;
+      };
+      remove_bot: {
+        Args: { p_room_id: string; p_player_id: string };
+        Returns: void;
+      };
       start_game: { Args: { p_room_id: string }; Returns: Room };
       rematch: { Args: { p_room_id: string }; Returns: Room };
       submit_night_action: {

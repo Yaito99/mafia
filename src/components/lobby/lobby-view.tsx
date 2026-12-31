@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Loader2, Pencil } from "lucide-react";
+import { Check, Copy, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PlayerTile } from "@/components/shared/player-tile";
@@ -16,6 +16,8 @@ export interface LobbyActions {
   toggleReady: () => Promise<void>;
   start: () => Promise<void>;
   leave: () => Promise<void>;
+  addBot: (nickname: string) => Promise<void>;
+  removeBot: (playerId: string) => Promise<void>;
   saveProfile: (nickname: string, avatarId: number) => Promise<void>;
   saveConfig: (next: RoomConfig) => Promise<void>;
 }
@@ -55,6 +57,14 @@ export function LobbyView({
   const seatsFilled = players.length === room.config.total_players;
   const everyoneReady = readyCount === players.length;
   const canStart = isHost && seatsFilled && everyoneReady;
+
+  /** The next bot name nobody at the table is using. */
+  function nextBotName() {
+    const taken = new Set(players.map((p) => p.nickname));
+    return (
+      t.lobby.botNames.find((name) => !taken.has(name)) ?? t.lobby.botNames[0]
+    );
+  }
 
   async function copyCode() {
     try {
@@ -119,13 +129,26 @@ export function LobbyView({
           <PlayerTile
             key={p.id}
             player={p}
-            onSelect={p.id === me.id ? () => setProfileOpen(true) : undefined}
+            // Your own card opens your profile. The host may also tap a bot to
+            // send it away; nobody can do that to a person.
+            onSelect={
+              p.id === me.id
+                ? () => setProfileOpen(true)
+                : isHost && p.is_bot
+                  ? () => run(() => actions.removeBot(p.id))
+                  : undefined
+            }
+            disabled={busy && p.is_bot}
             // The lamp comes on over each player as they ready up, so the
             // host reads the table by who is still sitting in the dark. The
             // tick says the same thing to anyone who cannot see the light.
             light={p.is_ready ? "lit" : "dim"}
             marker={
-              p.is_host ? (
+              p.is_bot ? (
+                <span className="bg-ink-950/85 text-bone-300 rounded-ee-sm px-2 py-1 text-xs font-medium">
+                  {t.lobby.bot}
+                </span>
+              ) : p.is_host ? (
                 <span className="bg-ink-950/85 text-bone-50 rounded-ee-sm px-2 py-1 text-xs font-medium">
                   {t.common.host}
                 </span>
@@ -136,7 +159,14 @@ export function LobbyView({
                 {p.id === me.id ? (
                   <Pencil className="text-bone-50 size-3.5 shrink-0" />
                 ) : null}
-                {p.is_ready ? (
+                {/* A bot is always ready, so for the host its tick gives way to
+                    the one thing they can do about it. */}
+                {isHost && p.is_bot ? (
+                  <>
+                    <X className="text-bone-300 size-4 shrink-0" aria-hidden />
+                    <span className="sr-only">{t.lobby.removeBot}</span>
+                  </>
+                ) : p.is_ready ? (
                   <Check
                     className="text-brass-500 size-4 shrink-0"
                     strokeWidth={3}
@@ -150,14 +180,26 @@ export function LobbyView({
 
         {Array.from(
           { length: Math.max(0, room.config.total_players - players.length) },
-          (_, i) => (
-            <div
-              key={`empty-${i}`}
-              className="border-ink-600 text-bone-500 flex min-h-35 items-center justify-center rounded-sm border border-dashed text-sm"
-            >
-              {t.lobby.emptySeat}
-            </div>
-          ),
+          (_, i) =>
+            isHost ? (
+              <button
+                key={`empty-${i}`}
+                type="button"
+                disabled={busy}
+                onClick={() => run(() => actions.addBot(nextBotName()))}
+                className="hold-target border-ink-600 text-bone-300 active:bg-ink-850 flex min-h-35 flex-col items-center justify-center gap-1.5 rounded-sm border border-dashed px-2 text-center text-sm transition-colors"
+              >
+                <Plus className="size-5" aria-hidden />
+                {t.lobby.addBot}
+              </button>
+            ) : (
+              <div
+                key={`empty-${i}`}
+                className="border-ink-600 text-bone-500 flex min-h-35 items-center justify-center rounded-sm border border-dashed text-sm"
+              >
+                {t.lobby.emptySeat}
+              </div>
+            ),
         )}
       </div>
 

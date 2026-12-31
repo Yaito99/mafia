@@ -137,7 +137,10 @@ export function PlayView({
             ? room.config.timers.day_result
             : room.config.timers.role_reveal;
 
-  const livingCount = players.filter((p) => p.is_alive).length;
+  // People, not seats: bots never ask for the vote, so the majority that ends
+  // the discussion is of the living humans. Mirrors toggle_vote_call() in
+  // supabase/migrations/0013_bots.sql.
+  const callersCount = players.filter((p) => p.is_alive && !p.is_bot).length;
 
   const paused = room.paused_at !== null;
   const isHost = me.id === room.host_player_id;
@@ -201,11 +204,11 @@ export function PlayView({
       />
 
       {/* Directly under the clock, because the clock is what it acts on. */}
-      {room.phase === "day_discussion" ? (
+      {room.phase === "day_discussion" && callersCount > 0 ? (
         <div className="mt-3">
           <VoteCall
             count={voteCalls.length}
-            living={livingCount}
+            living={callersCount}
             mine={voteCalls.some((c) => c.player_id === me.id)}
             disabled={!me.is_alive}
             onToggle={actions.callVote}

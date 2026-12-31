@@ -3,7 +3,7 @@
  *
  * Every mutation goes through a SECURITY DEFINER RPC, and those functions
  * `raise exception` with a finished English sentence (supabase/migrations/
- * 0003_lobby.sql, 0004_game.sql, 0008_shared_mafia_target.sql). The client
+ * 0003_lobby.sql, 0004_game.sql, 0008_shared_mafia_target.sql, 0013_bots.sql). The client
  * surfaces whatever came back, so the only place a locale can be applied is
  * here, on the way to the toast.
  *
@@ -43,6 +43,8 @@ const AR_EXACT: Record<string, string> = {
 
   // --- Host-only actions ---------------------------------------------------
   "Only the host can change the settings": "المضيف وحده يغيّر الإعدادات",
+  "Only the host can add bots": "المضيف وحده يضيف اللاعبين الآليين",
+  "Only the host can remove bots": "المضيف وحده يزيل اللاعبين الآليين",
   "Only the host can start the game": "المضيف وحده يبدأ اللعبة",
   "Only the host can start a rematch": "المضيف وحده يبدأ جولة جديدة",
   "Only the host can skip ahead": "المضيف وحده يتخطّى المرحلة",

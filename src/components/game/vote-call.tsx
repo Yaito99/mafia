@@ -30,7 +30,7 @@ export function VoteCall({
   onToggle,
 }: {
   count: number;
-  /** Living players, i.e. how many could call it. */
+  /** Living people, i.e. how many could call it. Bots never do. */
   living: number;
   /** Whether this player is one of the callers. */
   mine: boolean;

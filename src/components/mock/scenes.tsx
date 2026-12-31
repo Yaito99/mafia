@@ -70,6 +70,8 @@ const INERT_LOBBY: LobbyActions = {
   toggleReady: INERT.noop,
   start: INERT.noop,
   leave: INERT.noop,
+  addBot: INERT.noop,
+  removeBot: INERT.noop,
   saveProfile: INERT.noop,
   saveConfig: INERT.noop,
 };
@@ -395,6 +397,22 @@ export const SCENES: Scene[] = [
         actions={INERT_LOBBY}
       />
     ),
+  },
+  {
+    id: "lobby-bots",
+    group: "Lobby",
+    title: "Host with bots",
+    render: () => {
+      const players = mockPlayers({ count: 5, ready: [2, 3, 4], bots: [2, 3, 4] });
+      return (
+        <LobbyView
+          room={mockRoom({ phase: "lobby", day: 0, remaining: null })}
+          players={players}
+          me={players[0]}
+          actions={INERT_LOBBY}
+        />
+      );
+    },
   },
   {
     id: "lobby-guest",

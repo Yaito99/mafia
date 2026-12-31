@@ -43,6 +43,8 @@ const RPCS = [
   "set_pause",
   "my_mafia_team",
   "final_roles",
+  "add_bot",
+  "remove_bot",
 ];
 
 function loadEnv(path) {
@@ -177,7 +179,7 @@ record(
   missingRpcs.length === 0,
   `functions present (${RPCS.length})`,
   missingRpcs.length
-    ? `Missing functions: ${missingRpcs.join(", ")}. Re-run 0002..0004.`
+    ? `Missing functions: ${missingRpcs.join(", ")}. Run the newest files in supabase/migrations/ (add_bot and remove_bot are 0013_bots.sql).`
     : null,
 );
 if (missingRpcs.length) info(`missing: ${missingRpcs.join(", ")}`);
@@ -199,6 +201,19 @@ record(
   Array.isArray(players) && players.length === 0,
   "players is not readable by a non-member",
   "RLS is not filtering players. Re-run 0005_rls.sql.",
+);
+
+// Internals must refuse a player outright. check_winner stands in for the rest:
+// it only reads, so asking is harmless even where the answer is wrongly yes.
+const { error: internalError } = await sb.rpc("check_winner", {
+  p_room_id: "00000000-0000-0000-0000-000000000000",
+});
+record(
+  Boolean(internalError) && /permission denied|PGRST202/i.test(
+    `${internalError.code} ${internalError.message}`,
+  ),
+  "resolution internals are not callable by a player",
+  "Players can call resolve_night() directly. Run 0014_lock_internals.sql.",
 );
 
 // The column must not exist at all — role lives in a separate table.

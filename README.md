@@ -80,7 +80,11 @@ production build.
 
 ## Testing a real game
 
-Five players minimum. Rather than driving five browsers, run bots:
+Five players minimum. The host can tap an empty seat in the lobby to add a bot, which
+the database plays (`supabase/migrations/0013_bots.sql`). That is the quick way to fill a
+table.
+
+To exercise the client API as well, use the script bots, which join from outside:
 
 ```bash
 npm run dev
@@ -88,7 +92,7 @@ npm run dev
 npm run bots -- ABC234 4     # the 6-char code from the lobby
 ```
 
-The bots are genuine separate anonymous users going through the same PostgREST
+The script bots are genuine separate anonymous users going through the same PostgREST
 API as a browser — no privileged key, no RLS bypass. They ready up, submit a
 night action every night, and vote every day, and they log the role each was
 dealt so you can verify resolution end to end. They also call `advance_phase`

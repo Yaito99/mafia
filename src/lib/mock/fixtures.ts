@@ -67,12 +67,15 @@ export interface TableOptions {
   ready?: number[];
   /** Seats that have died. */
   dead?: number[];
+  /** Seats played by the database. */
+  bots?: number[];
 }
 
 export function mockPlayers({
   count = SEAT_COUNT,
   ready,
   dead = [],
+  bots = [],
 }: TableOptions = {}): Player[] {
   return TABLE.slice(0, count).map((entry, seat) => ({
     id: playerId(seat),
@@ -84,6 +87,7 @@ export function mockPlayers({
     seat_order: seat,
     is_alive: !dead.includes(seat),
     is_host: seat === 0,
+    is_bot: bots.includes(seat),
     joined_at: "2026-01-01T20:00:00.000Z",
   }));
 }
