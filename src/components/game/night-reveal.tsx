@@ -165,6 +165,13 @@ export function NightReveal({
   const [mountedAtRun] = useState(run);
   const armed = !manual || run > mountedAtRun;
 
+  // Who is at the table, as a value. The effect below must not depend on the
+  // `players` array itself: PlayView re-renders with the clock four times a
+  // second and hands over a freshly sorted array each time, and every refetch
+  // brings another. Depending on it restarted the sequence on each tick, so the
+  // highlight shuffled forever and never landed.
+  const seats = players.map((p) => p.id).join(",");
+
   useEffect(() => {
     const timers: number[] = [];
     const at = (ms: number, fn: () => void) =>
@@ -193,7 +200,7 @@ export function NightReveal({
       return clear;
     }
 
-    const ids = players.map((p) => p.id);
+    const ids = seats.split(",");
 
     // Back to the top of the sequence. Only does anything on a /mock replay —
     // on the first run the phase is already "cycling" — and it is what lets the
@@ -233,7 +240,7 @@ export function NightReveal({
     }
 
     return clear;
-  }, [players, targetId, outcome, reduced, armed, run]);
+  }, [seats, targetId, outcome, reduced, armed, run]);
 
   const revived = phase === "revived";
   const cut = phase === "slash" || phase === "fallen" || revived;
