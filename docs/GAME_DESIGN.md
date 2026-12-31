@@ -173,26 +173,33 @@ Seven rules, all mandatory:
 > **Under test: the morning card is currently off the screen entirely.** The screens are
 > being played before they are finished, and the first thing playtesting took out was the
 > prose — the morning card and the public log both. What is left is the grid, the reveal
-> animation, and the officer's verdict frame, which carry the same facts without a
+> animation, and the officer's verdict card, which carry the same facts without a
 > sentence to read. `MorningCard` and `GameLog` still exist and are still in /mock, so
 > whatever the table turns out to actually need comes back one line at a time rather than
 > all at once. Rule 7 stands as written for whatever does come back: whatever one player
 > gets in the morning, every player gets.
 
-> **Exception to rule 7, accepted deliberately: the officer's verdict frame.** The
+> **Exception to rule 7, accepted deliberately: the officer's verdict card.** The
 > officer's morning does not only read `MAFIA` / `NOT MAFIA` as a sentence — the
-> investigated player's own card in the morning grid is framed red (mafia) or green (not
-> mafia) for five seconds, and then goes back to looking like every other card. It is the
-> officer's grid only, so for those five seconds *having* a colour on screen identifies
-> the role and names the player it is about, which is exactly what rule 7 exists to
-> prevent. It is in because the verdict is the one piece of information in this game that
-> a player has to carry into an argument and be sure of, and a frame on the face it
-> concerns is read at a glance where a sentence has to be found, read, and remembered.
-> The mitigation is the five-second window: a far shorter exposure than the card text
-> beside it, which stays up for the whole discussion. The rest is physical, as in rule
-> 6's note. Red and green are the public reveal's `--color-blood` and `--color-saved`,
-> never the mafia and doctor role colours, so nothing here teaches a watcher what a role
-> colour looks like. Implementation: `src/components/game/officer-verdict.tsx`.
+> investigated player's own card in the morning grid turns over for five seconds, and its
+> back says one word, `MAFIA` or `INNOCENT`, red or green. Then it turns back and looks
+> like every other card. It is the officer's grid only, so for those five seconds the
+> turned card identifies the role and names the player it is about, which is exactly what
+> rule 7 exists to prevent. It is in because the verdict is the one piece of information
+> in this game that a player has to carry into an argument and be sure of, and a word on
+> the face it concerns is read at a glance where a sentence has to be found, read, and
+> remembered.
+>
+> **This is a wider exposure than the coloured frame it replaced**, and knowingly so. The
+> frame leaked the same role tell — one colour on one grid and nowhere else — but made the
+> officer go and read the fact somewhere else anyway; it cost the exposure and did not buy
+> the glance. A word costs the same tell and finishes the job, at the price of being
+> legible from further away and needing no inference to decode. The mitigations are
+> unchanged: the five-second window is a far shorter exposure than the card text beside
+> it, which stays up for the whole discussion, and the rest is physical, as in rule 6's
+> note. Red and green are the public reveal's `--color-blood` and `--color-saved`, never
+> the mafia and doctor role colours, so nothing here teaches a watcher what a role colour
+> looks like. Implementation: `src/components/game/officer-verdict.tsx`.
 
 **Consequences for the UI:** no pre-greyed cards in the night carousel either. The
 doctor's "cannot protect the same player twice running" restriction is enforced on

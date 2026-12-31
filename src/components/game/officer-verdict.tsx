@@ -1,33 +1,45 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
 import type { PrivateResult } from "@/types/database";
 
 /**
- * The officer's verdict, drawn on the investigated player's own card in the
- * morning grid: a red frame for mafia, a green one for not mafia. It holds for
- * five seconds and then the card goes back to looking like every other card.
+ * The officer's verdict, on the investigated player's own card in the morning
+ * grid: the card turns over, and its back says one word — Mafia, or Innocent.
+ * It holds for five seconds and then turns back.
+ *
+ * One word rather than a sentence because this is a card face, not a caption:
+ * the officer takes it in at a glance and looks up, instead of reading their
+ * phone through the start of the discussion. The sentence still exists on the
+ * morning card beside it for anyone who wants it spelled out.
  *
  * The red and green are --color-blood and --color-saved — the same two tokens
  * the public night reveal uses, deliberately NOT the mafia and doctor role
  * colours. docs/ART_DIRECTION.md §1.
  *
  * KNOWN EXPOSURE TRADEOFF, same family as the one morning-card.tsx already
- * documents. §2.7 rule 7 wants every player's morning to look alike, and its
- * remaining guarantee after the hold gesture was dropped was that *having* a
- * card says nothing. A coloured frame breaks that: for those five seconds, a
- * neighbour who glances over sees a colour on the officer's grid and nowhere
- * else, which identifies the role and names a cleared or accused player
- * without reading a word. The five-second window is the mitigation — it is a
- * much shorter exposure than the card text beside it, which stays on screen
- * for the whole discussion. The rest is physical, as in rule 6's note: low
+ * documents, and this version widens it. §2.7 rule 7 wants every player's
+ * morning to look alike, and its remaining guarantee after the hold gesture
+ * was dropped was that *having* a card says nothing. The coloured frame this
+ * replaces already broke that — for five seconds a neighbour's glance found a
+ * colour on the officer's grid and nowhere else, which identified the role and
+ * named a cleared or accused player. A word is worse: it needs no inference,
+ * only line of sight, and it is legible further away than a border is.
+ *
+ * Accepted deliberately, because the frame was not actually cheap either — it
+ * cost the same role tell and paid for it with a fact the officer still had to
+ * go and read elsewhere. The mitigations are unchanged and the window is still
+ * the main one: five seconds, against a morning card that sits in the open for
+ * the whole discussion. The rest is physical, as in rule 6's note: low
  * brightness, phone held close.
  *
  * Nothing here decides anything. resolve_night computed the verdict server
  * side and the row is readable only by its owner; this is presentation.
  */
 
-/** How long the frame stays up. Mirrored by the CSS animation in globals.css. */
+/** How long the card stays turned. Mirrored by the CSS in globals.css. */
 export const VERDICT_MS = 5000;
 
 export interface OfficerVerdict {
@@ -81,19 +93,75 @@ export function useVerdictWindow(armed: boolean): boolean {
   return open;
 }
 
+/** Whether this player's card is the one showing a verdict right now. */
+function isTurned(
+  verdict: OfficerVerdict | null | undefined,
+  open: boolean,
+  playerId: string,
+): verdict is OfficerVerdict {
+  return Boolean(verdict && open && verdict.targetId === playerId);
+}
+
 /**
- * Frame classes for one card, or undefined when this is not the card.
+ * Classes for the card *being* turned over — the front face — or undefined
+ * when this is not that card.
  *
- * Returned as a `className` so it lands last in the target's `cn(...)` call and
- * tailwind-merge drops the neutral `border-ink-700` underneath it.
+ * All it does is clear the front out of the way while the back is up. The
+ * turn itself cannot live here: in the morning reveal this className lands on
+ * a Framer Motion element whose `transform` is owned by the layout projection,
+ * and a CSS rotation would be overwritten mid-animation. So the back face
+ * carries the rotation and the front simply cross-fades under it — which is
+ * also why the two animations have to stay in step. See VerdictFace.
  */
-export function verdictFrame(
+export function verdictCard(
   verdict: OfficerVerdict | null,
   open: boolean,
   playerId: string,
 ): string | undefined {
-  if (!verdict || !open || verdict.targetId !== playerId) return undefined;
-  return verdict.isMafia
-    ? "verdict-frame verdict-mafia"
-    : "verdict-frame verdict-clear";
+  return isTurned(verdict, open, playerId) ? "verdict-turning" : undefined;
+}
+
+/**
+ * The back of the card, swinging in over the front and holding for the window.
+ *
+ * Absolutely positioned over the grid cell rather than nested in the card, so
+ * that neither PlayerTile nor the reveal's card has to grow a second face or a
+ * `preserve-3d` wrapper — a rotating ancestor would distort the box Framer
+ * measures for the reveal's shared-layout cards and make any re-render during
+ * the turn jump.
+ *
+ * The cell must be `relative`. Renders nothing on every other card, which is
+ * what keeps every other phone's grid byte-identical.
+ */
+export function VerdictFace({
+  verdict,
+  open,
+  playerId,
+}: {
+  verdict: OfficerVerdict | null | undefined;
+  open: boolean;
+  playerId: string;
+}) {
+  const t = useT();
+
+  if (!isTurned(verdict, open, playerId)) return null;
+
+  return (
+    // aria-hidden: the morning card already states this in a sentence, and a
+    // screen reader announcing a bare "Mafia" out of nowhere is worse than
+    // the sentence it would be duplicating.
+    <span
+      aria-hidden
+      className={cn(
+        "verdict-face absolute inset-0 flex items-center justify-center rounded-xl border px-1",
+        verdict.isMafia ? "verdict-mafia" : "verdict-clear",
+      )}
+    >
+      {/* Condensed display face, because the cell is a third of a phone wide
+          and "Innocent" has to fit on one line at a glance-able size. */}
+      <span className="font-display text-center text-sm leading-none tracking-[0.18em] uppercase">
+        {verdict.isMafia ? t.verdict.mafia : t.verdict.innocent}
+      </span>
+    </span>
+  );
 }

@@ -213,7 +213,7 @@ export function mockResult(
  * An officer's morning card for whoever sits in `seat`.
  *
  * Built from the seating table rather than by hand so the three halves of the
- * result cannot disagree: the nickname on the card, the id the verdict frame
+ * result cannot disagree: the nickname on the card, the id the turned card
  * matches on, and the verdict itself, which is that seat's real role — the
  * same thing resolve_night would have written.
  */

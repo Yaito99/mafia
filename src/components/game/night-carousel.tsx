@@ -1,11 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { PlayerAvatar } from "@/components/shared/player-avatar";
 import { useLocale, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { Player } from "@/types/database";
+
+/** How far a pointer must travel before it is a swipe and not a tap. */
+const DRAG_SLOP = 8;
+
+/**
+ * Pixels per millisecond past which a release counts as a flick and carries on
+ * to the next card, however short the drag was.
+ */
+const FLICK_VELOCITY = 0.35;
+
+/**
+ * Backstop for re-arming scroll-snap if `scrollend` never arrives — either
+ * because the browser is too old to fire it, or because the card was already
+ * where it belonged and no scroll ever happened.
+ */
+const SETTLE_TIMEOUT_MS = 700;
 
 /**
  * One player at a time: swipe, or use the arrows.
@@ -13,11 +29,16 @@ import type { Player } from "@/types/database";
  * Browsing and choosing are deliberately separate. Swiping past a card must
  * never submit it — with re-selection open all night (§2.7 rule 4), an
  * accidental submit on every card you scroll past would make the last swipe
- * the real answer.
+ * the real answer. That is also why a drag that moved past DRAG_SLOP eats the
+ * click it would otherwise end in.
  *
  * Built on CSS scroll-snap rather than a drag handler: native momentum, native
  * rubber-banding at the ends, and it keeps working if JS is busy. The arrows
  * just scroll the same container.
+ *
+ * A mouse or pen gets a drag handler on top of that, because a native scroller
+ * only follows a *finger* — with a cursor the cards could be reached only by
+ * the arrows. Touch is deliberately left alone so it keeps the real momentum.
  *
  * Still no role colour and no role variant, same as the grid it replaced —
  * every role's night screen must stay identical (§2.7 rule 5).
@@ -41,8 +62,64 @@ export function NightCarousel({
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const t = useT();
   const { isRtl } = useLocale();
+
+  /**
+   * Live state of a cursor drag. `offset` is the signed distance travelled
+   * along the list — positive means towards the later cards — which is what
+   * keeps the flick test free of any right-to-left special case.
+   */
+  const drag = useRef<{
+    pointerId: number;
+    startX: number;
+    startScroll: number;
+    lastOffset: number;
+    lastAt: number;
+    velocity: number;
+    moved: boolean;
+  } | null>(null);
+
+  /** Set by a drag that moved, read and cleared by the click it swallows. */
+  const swallowClick = useRef(false);
+
+  /** Re-arms scroll-snap once the smooth scroll after a drag has landed. */
+  const settle = useRef<(() => void) | null>(null);
+
+  /**
+   * Scroll-snap has to come off for the whole gesture — not just the drag.
+   *
+   * Re-arming `scroll-snap-type: mandatory` makes the browser re-snap *then
+   * and there*, instantly and unanimated, from wherever the drag left the
+   * track. Do that at the moment of release and the card visibly jumps to its
+   * neighbour before the smooth scroll that was supposed to carry it there
+   * even begins — the right card, arrived at the wrong way.
+   */
+  function suspendSnap(track: HTMLDivElement) {
+    settle.current?.();
+    track.style.scrollSnapType = "none";
+  }
+
+  /**
+   * Gives snap back only once the scroll has come to rest, so the re-snap it
+   * triggers has nothing left to correct and stays invisible.
+   */
+  function resumeSnapWhenSettled(track: HTMLDivElement) {
+    const finish = () => {
+      track.removeEventListener("scrollend", finish);
+      window.clearTimeout(timer);
+      if (settle.current === finish) settle.current = null;
+      track.style.scrollSnapType = "";
+    };
+    const timer = window.setTimeout(finish, SETTLE_TIMEOUT_MS);
+    track.addEventListener("scrollend", finish);
+    settle.current = finish;
+  }
+
+  // A pending settle outlives the component otherwise, and its timer would
+  // fire against a detached node.
+  useEffect(() => () => settle.current?.(), []);
 
   /**
    * Distance between two card origins, gap included. Measured rather than
@@ -74,12 +151,102 @@ export function NightCarousel({
     setIndex(Math.max(0, Math.min(players.length - 1, i)));
   }
 
-  function go(delta: number) {
+  function settleOn(next: number) {
     const track = trackRef.current;
     if (!track) return;
-    const next = Math.max(0, Math.min(players.length - 1, index + delta));
-    const offset = next * stride(track);
+    const clamped = Math.max(0, Math.min(players.length - 1, next));
+    const offset = clamped * stride(track);
     track.scrollTo({ left: isRtl ? -offset : offset, behavior: "smooth" });
+  }
+
+  function go(delta: number) {
+    settleOn(index + delta);
+  }
+
+  /**
+   * Touch is handed straight back to the browser: the native scroller already
+   * swipes, and taking it over would cost the momentum and the rubber-banding
+   * that make it feel like a phone.
+   */
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    swallowClick.current = false;
+    if (e.pointerType === "touch" || e.button !== 0 || disabled) return;
+    const track = trackRef.current;
+    if (!track) return;
+    drag.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startScroll: track.scrollLeft,
+      lastOffset: Math.abs(track.scrollLeft),
+      lastAt: e.timeStamp,
+      velocity: 0,
+      moved: false,
+    };
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    const track = trackRef.current;
+    if (!d || !track || d.pointerId !== e.pointerId) return;
+
+    const travelled = e.clientX - d.startX;
+    if (!d.moved) {
+      if (Math.abs(travelled) < DRAG_SLOP) return;
+      d.moved = true;
+      setDragging(true);
+      // Mandatory snapping fights every imperative scrollLeft write, so it
+      // comes off here and goes back on only once the release has settled.
+      // Set on the node rather than through state: the write below has to see
+      // it immediately, not after a render.
+      suspendSnap(track);
+      track.setPointerCapture(e.pointerId);
+      // The clock starts at the first real movement. Timing from the
+      // pointerdown would divide by however long the cursor sat still before
+      // the drag began and read every flick as a crawl.
+      d.lastAt = e.timeStamp;
+    }
+
+    // Content follows the cursor. This is correct in both directions without
+    // a branch — in a right-to-left track scrollLeft simply runs negative.
+    track.scrollLeft = d.startScroll - travelled;
+
+    // Measured from the scroller, not from clientX, so `velocity` is already
+    // in list order and a drag that hit an end reads as the standstill it is.
+    const offset = Math.abs(track.scrollLeft);
+    const elapsed = e.timeStamp - d.lastAt;
+    if (elapsed > 0) {
+      d.velocity = (offset - d.lastOffset) / elapsed;
+      d.lastAt = e.timeStamp;
+    }
+    d.lastOffset = offset;
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    const track = trackRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    drag.current = null;
+    if (!d.moved || !track) return;
+
+    setDragging(false);
+    swallowClick.current = true;
+    if (track.hasPointerCapture(e.pointerId)) {
+      track.releasePointerCapture(e.pointerId);
+    }
+
+    // A flick carries on to the neighbour however short it was; anything
+    // slower settles on whichever card it is already closest to.
+    const position = Math.abs(track.scrollLeft) / stride(track);
+    settleOn(
+      d.velocity > FLICK_VELOCITY
+        ? Math.floor(position) + 1
+        : d.velocity < -FLICK_VELOCITY
+          ? Math.ceil(position) - 1
+          : Math.round(position),
+    );
+
+    // Only now, and only once that scroll has arrived.
+    resumeSnapWhenSettled(track);
   }
 
   const current = players[index];
@@ -89,6 +256,21 @@ export function NightCarousel({
       <div
         ref={trackRef}
         onScroll={onScroll}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        // Capture, so the card never sees the click that ended a swipe. A
+        // swipe past a card must not submit it (§2.7 rule 4).
+        onClickCapture={(e) => {
+          if (!swallowClick.current) return;
+          swallowClick.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        // Otherwise the avatar's <img> starts a native image drag the moment
+        // the cursor moves, and the swipe dies on its first pixel.
+        onDragStart={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           // The arrow keys follow the screen, not the list: in Arabic the
           // cards run right-to-left, so Left is forwards.
@@ -121,7 +303,12 @@ export function NightCarousel({
         // size is zero — on a short phone flex-1 would shrink the track under
         // its own card and hide the bottom of it behind a vertical scrollbar.
         // fit-content puts that floor back: the page grows instead.
-        className="hold-target flex min-h-fit flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-[14%] pb-1 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden"
+        className={cn(
+          "hold-target flex min-h-fit flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-[14%] pb-1 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden",
+          // The cursor is the only thing that advertises the drag, since a
+          // mouse gets no rubber-band to discover it with.
+          !disabled && (dragging ? "cursor-grabbing" : "cursor-grab"),
+        )}
       >
         {players.map((p) => {
           const selected = selectedId === p.id;
@@ -143,6 +330,10 @@ export function NightCarousel({
                 "border-ink-700 bg-ink-900",
                 selected &&
                   "border-brass-500 bg-brass-500/8 ring-brass-500/30 ring-2",
+                // The card covers most of the track, so it has to carry the
+                // drag cursor too or the affordance is only visible in the
+                // sliver of padding either side of it.
+                dragging ? "cursor-grabbing" : "cursor-pointer",
                 disabled && "cursor-not-allowed",
               )}
             >

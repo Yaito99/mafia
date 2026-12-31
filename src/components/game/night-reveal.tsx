@@ -10,7 +10,8 @@ import {
 } from "@/components/shared/player-grid";
 import {
   useVerdictWindow,
-  verdictFrame,
+  verdictCard,
+  VerdictFace,
   type OfficerVerdict,
 } from "@/components/game/officer-verdict";
 import { useT } from "@/lib/i18n/provider";
@@ -247,15 +248,16 @@ export function NightReveal({
 
   // Held back until the reveal is not running: while it is, the table sits
   // behind a dimmed backdrop and the attacked card carries the reveal's own
-  // red or green, so a verdict frame would either be unseen or be read as
+  // red or green, so a card turning over would either be unseen or be read as
   // part of the killing. In /mock the reveal waits to be triggered, so the
   // verdict shows on arrival and again after each replay.
   //
   // Reduced motion never leaves its outcome phase — there is no animation to
   // wait out — so it arms immediately. On the one card that is both the
-  // attacked player and the investigated one, the verdict frame then replaces
-  // the reveal's own frame rather than following it; the morning card still
-  // carries both facts in words.
+  // attacked player and the investigated one, the verdict's back face then
+  // covers the kill for its five seconds rather than following it. Accepted:
+  // the card turns back and the outcome is in the grid for the rest of the
+  // morning, so it arrives late rather than not at all.
   const verdictOpen = useVerdictWindow(
     Boolean(verdict) && (reduced || !animating),
   );
@@ -295,9 +297,20 @@ export function NightReveal({
                 cut={isTarget && cut}
                 revived={isTarget && revived}
                 scale={scale}
-                className={verdictFrame(verdict ?? null, verdictOpen, p.id)}
+                className={verdictCard(verdict ?? null, verdictOpen, p.id)}
               />
             );
+
+          // The back of the card, over the cell rather than inside the card —
+          // the card is a shared-layout element and must not sit under a
+          // rotating ancestor. `relative` on the cell is what positions it.
+          const face = (
+            <VerdictFace
+              verdict={verdict}
+              open={verdictOpen}
+              playerId={p.id}
+            />
+          );
 
           return mine ? (
             <button
@@ -305,13 +318,15 @@ export function NightReveal({
               type="button"
               disabled={animating}
               onClick={onSelectMe}
-              className={cn("hold-target h-full", scale.cell)}
+              className={cn("hold-target relative h-full", scale.cell)}
             >
               {card}
+              {face}
             </button>
           ) : (
-            <div key={p.id} className={cn("h-full", scale.cell)}>
+            <div key={p.id} className={cn("relative h-full", scale.cell)}>
               {card}
+              {face}
             </div>
           );
         })}
@@ -338,6 +353,7 @@ export function NightReveal({
             player={target}
             dead={fallen && !revived}
             cut={cut}
+            split={fallen}
             revived={revived}
             scale={scale}
             big
@@ -372,6 +388,7 @@ function RevealCard({
   dead,
   highlighted = false,
   cut,
+  split = false,
   revived,
   scale,
   big = false,
@@ -383,13 +400,28 @@ function RevealCard({
   /** Where the roulette is right now, during the cycling phase only. */
   highlighted?: boolean;
   cut: boolean;
+  /**
+   * The cut has finished drawing and the card is in two pieces. Centred card
+   * only — at grid size the offset would be most of a tile.
+   */
+  split?: boolean;
   revived: boolean;
   /** Grid geometry. Ignored while `big` — the centred card has its own size. */
   scale: GridScale;
   big?: boolean;
-  /** Last, so an officer verdict frame wins over the neutral border. */
+  /** Last, so the officer verdict's fade-out wins over the card's own state. */
   className?: string;
 }) {
+  // While the card is in pieces the shards carry the whole of it — face,
+  // panel and border alike — so the element they sit in has to get out of the
+  // way: no fill, no frame, and no clipping, or the halves would slide out
+  // over an intact card and be clipped doing it.
+  //
+  // A save puts it back: the shards fade as they close, so the card underneath
+  // has to be whole again by then, green frame and all.
+  const broken = split && big;
+  const apart = broken && !revived;
+
   return (
     <motion.div
       layoutId={layoutId}
@@ -411,10 +443,15 @@ function RevealCard({
         highlighted && "border-brass-500 bg-brass-500/10",
         cut && !revived && "border-blood",
         revived && "night-revive-frame",
+        broken && "overflow-visible",
+        apart && "border-transparent bg-transparent",
         className,
       )}
     >
-      <motion.div layout className={big ? "size-32" : scale.avatar}>
+      <motion.div
+        layout
+        className={cn(big ? "size-32" : scale.avatar, apart && "opacity-0")}
+      >
         <PlayerAvatar
           avatarId={player.avatar_id}
           nickname={player.nickname}
@@ -432,10 +469,34 @@ function RevealCard({
           "w-full truncate text-center leading-tight transition-colors duration-500",
           big ? "text-lg" : scale.nickname,
           dead ? "text-dead line-through" : "text-bone-50",
+          apart && "opacity-0",
         )}
       >
         {player.nickname}
       </motion.span>
+
+      {broken ? (
+        <>
+          <span
+            className={cn(
+              "night-shard night-shard-high",
+              revived && "night-shard-heal",
+            )}
+            aria-hidden
+          >
+            <ShardFace player={player} dead={dead} />
+          </span>
+          <span
+            className={cn(
+              "night-shard night-shard-low",
+              revived && "night-shard-heal",
+            )}
+            aria-hidden
+          >
+            <ShardFace player={player} dead={dead} />
+          </span>
+        </>
+      ) : null}
 
       {cut ? (
         <span
@@ -446,5 +507,43 @@ function RevealCard({
 
       {revived ? <span className="night-revive" aria-hidden /> : null}
     </motion.div>
+  );
+}
+
+/**
+ * A still copy of the centred card, drawn inside each shard. Both shards hold
+ * the whole card and are masked down to opposite sides of the cut, so between
+ * them they show exactly what the intact card showed — which is why the real
+ * face is hidden underneath while they are up.
+ *
+ * Hard-coded to the `big` geometry rather than taking a GridScale: only the
+ * centred card ever breaks, and it is always this size.
+ *
+ * Deliberately not `motion` elements. They mount after the flight to centre
+ * has landed, so there is no layout left to animate, and a second element
+ * claiming `layout` would only give Framer a third subtree to project.
+ */
+function ShardFace({ player, dead }: { player: Player; dead: boolean }) {
+  return (
+    <span className="bg-ink-900 border-blood absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-2xl border p-6">
+      <span className="block size-32">
+        <PlayerAvatar
+          avatarId={player.avatar_id}
+          nickname={player.nickname}
+          dead={dead}
+          className="size-full"
+          sizes="128px"
+          quality={90}
+        />
+      </span>
+      <span
+        className={cn(
+          "w-full truncate text-center text-lg leading-tight",
+          dead ? "text-dead line-through" : "text-bone-50",
+        )}
+      >
+        {player.nickname}
+      </span>
+    </span>
   );
 }

@@ -245,6 +245,16 @@ export const ar: Dictionary = {
     sleptFallback: "نمت، إلى حدٍّ ما.",
   },
 
+  /**
+   * Bare "مافيا" rather than the "المافيا" the rest of the file uses: this is
+   * a label stamped on a card, not a sentence about the faction, and the
+   * definite article reads as the start of one that never arrives.
+   */
+  verdict: {
+    mafia: "مافيا",
+    innocent: "بريء",
+  },
+
   reveal: {
     srSurvived: (name: string) => `تعرّض ${name} لهجوم ونجا.`,
     srKilled: (name: string) => `قُتل ${name}.`,

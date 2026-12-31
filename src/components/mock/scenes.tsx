@@ -625,12 +625,12 @@ export const SCENES: Scene[] = [
     ),
   },
   {
-    // Rosa is mafia, so her card frames red for five seconds on arrival.
-    // Nobody was attacked on this night, which is the branch where the grid
-    // is up straight away and there is no reveal to wait for. For the other
-    // branch see "Discussion — officer": the frame waits there until the
-    // reveal has played, so in /mock it arrives with the grid, and again
-    // after the Play button.
+    // Rosa is mafia, so her card turns over on arrival and reads MAFIA in red
+    // for five seconds. Nobody was attacked on this night, which is the branch
+    // where the grid is up straight away and there is no reveal to wait for.
+    // For the other branch see "Discussion — officer": the turn waits there
+    // until the reveal has played, so in /mock it arrives with the grid, and
+    // again after the Play button.
     id: "morning-verdict-mafia",
     group: "Morning",
     title: "Officer verdict — mafia",
@@ -646,7 +646,7 @@ export const SCENES: Scene[] = [
     ),
   },
   {
-    // Nico is a villager: green frame, same five seconds, same place.
+    // Nico is a villager: INNOCENT in green, same five seconds, same place.
     id: "morning-verdict-clear",
     group: "Morning",
     title: "Officer verdict — not mafia",

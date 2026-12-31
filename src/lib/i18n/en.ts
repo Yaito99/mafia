@@ -261,6 +261,17 @@ export const en = {
     sleptFallback: "You slept, more or less.",
   },
 
+  /**
+   * The officer's verdict, as it reads on the back of the investigated card.
+   * One word each, and they must stay one word: the card is a third of a phone
+   * wide and whatever goes here is read at a glance, upper case, in a
+   * condensed face. A phrase would wrap or shrink to nothing.
+   */
+  verdict: {
+    mafia: "Mafia",
+    innocent: "Innocent",
+  },
+
   reveal: {
     /** Screen-reader only — the reveal is otherwise pure motion. */
     srSurvived: (name: string) => `${name} was attacked and survived.`,

@@ -16,10 +16,12 @@ import { DeathFrame } from "@/components/game/death-curtain";
 import {
   officerVerdict,
   useVerdictWindow,
-  verdictFrame,
+  verdictCard,
+  VerdictFace,
   type OfficerVerdict,
 } from "@/components/game/officer-verdict";
 import { useT } from "@/lib/i18n/provider";
+import { cn } from "@/lib/utils";
 import type { PlayerRole } from "@/lib/game/roles";
 import type {
   GameLogEntry,
@@ -338,15 +340,23 @@ function SpectatorGrid({
       {note ? <p className="text-bone-500 text-sm">{note}</p> : null}
       <PlayerGrid>
         {players.map((p) => (
-          <PlayerTile
-            key={p.id}
-            player={p}
-            scale={scale}
-            // Only yours does anything. Every other card on this grid is
-            // inert, which is also what keeps the one tap unambiguous.
-            onSelect={p.id === meId && onSelectMe ? onSelectMe : undefined}
-            className={verdictFrame(verdict ?? null, verdictOpen, p.id)}
-          />
+          // The cell, so the verdict's back face has something to cover. The
+          // tile keeps its own `scale.cell` floor and fills this.
+          <div key={p.id} className={cn("relative h-full", scale.cell)}>
+            <PlayerTile
+              player={p}
+              scale={scale}
+              // Only yours does anything. Every other card on this grid is
+              // inert, which is also what keeps the one tap unambiguous.
+              onSelect={p.id === meId && onSelectMe ? onSelectMe : undefined}
+              className={verdictCard(verdict ?? null, verdictOpen, p.id)}
+            />
+            <VerdictFace
+              verdict={verdict}
+              open={verdictOpen}
+              playerId={p.id}
+            />
+          </div>
         ))}
       </PlayerGrid>
     </div>

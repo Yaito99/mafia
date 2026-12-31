@@ -211,7 +211,9 @@
     left: -12%;
     width: 124%;
     height: 2px;
-    transform-origin: left center;
+    /* Struck from the middle: the cut opens outward from the centre of the
+       card in both directions at once, rather than being drawn from one edge. */
+    transform-origin: center;
     transform: translateY(-50%) rotate(-33deg) scaleX(0);
     background: linear-gradient(
       90deg,
@@ -244,6 +246,96 @@
     }
     to {
       transform: translateY(-50%) rotate(-33deg) scaleX(1);
+      opacity: 0;
+    }
+  }
+
+  /* --- The card comes apart -----------------------------------------------
+     Once the cut is drawn the card separates into two pieces along it. Each
+     shard is a full still copy of the card face, masked down to one side of
+     the slash, and the two slide apart perpendicular to the cut.
+
+     Masked with a hard-stop gradient rather than clip-path: a CSS gradient
+     angle is a true angle in the painted box, so the seam sits exactly on the
+     -33deg slash whatever the card's aspect ratio happens to be. A polygon's
+     percentage coordinates would skew with the box and the seam would drift
+     off the red line.
+
+     Centred card only. Nothing in the grid ever breaks — at grid size the
+     offset would be most of a tile. */
+
+  /* -1px, not 0: an absolutely positioned child is laid out against the
+     padding box, so at inset: 0 each shard would be a pixel of border short on
+     every side and the card would visibly narrow the instant it broke. One
+     pixel out puts the shards back on the card's border box, which is also
+     what keeps the masks' 50% stop on the slash's own centre. */
+  .night-shard {
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  /* 147deg runs perpendicular to the cut, so the stop at 50% lands on the
+     slash itself and the two masks are exactly complementary. */
+  .night-shard-high {
+    mask-image: linear-gradient(147deg, #000 0 50%, transparent 50%);
+    animation: night-shard-high 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .night-shard-low {
+    mask-image: linear-gradient(147deg, transparent 0 50%, #000 50%);
+    animation: night-shard-low 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* Apart along the perpendicular — (±0.55, ±0.84) is the unit normal of a
+     -33deg line — and the lower piece keeps going a few pixels further, since
+     it is the half with nothing holding it up.
+
+     The counter-rotations do most of the work: a couple of degrees opens the
+     seam into a wedge at the card's corners, which reads as one card hinging
+     apart. Pure translation reads as two whole cards drifting. */
+  @keyframes night-shard-high {
+    to {
+      transform: translate(-3px, -4px) rotate(-1.2deg);
+    }
+  }
+
+  @keyframes night-shard-low {
+    to {
+      transform: translate(3px, 7px) rotate(1.6deg);
+    }
+  }
+
+  /* Saved: the halves draw back together and fade, uncovering the whole card
+     underneath with its green frame already lit. Each needs its own `from` —
+     an animation does not inherit the resting place of the one it replaced. */
+  .night-shard-high.night-shard-heal {
+    animation: night-shard-high-heal 420ms ease-out forwards;
+  }
+
+  .night-shard-low.night-shard-heal {
+    animation: night-shard-low-heal 420ms ease-out forwards;
+  }
+
+  @keyframes night-shard-high-heal {
+    from {
+      transform: translate(-3px, -4px) rotate(-1.2deg);
+      opacity: 1;
+    }
+    to {
+      transform: none;
+      opacity: 0;
+    }
+  }
+
+  @keyframes night-shard-low-heal {
+    from {
+      transform: translate(3px, 7px) rotate(1.6deg);
+      opacity: 1;
+    }
+    to {
+      transform: none;
       opacity: 0;
     }
   }
@@ -318,15 +410,24 @@
   }
 
   /* --- Officer verdict ---------------------------------------------------
-     The investigated player's card, framed red (mafia) or green (not mafia)
-     on the officer's morning grid and nobody else's. It flares, holds, and
-     fades back to the neutral frame — a card that stops being marked rather
-     than one whose mark blinks out.
+     The investigated player's card turns over on the officer's morning grid
+     and nobody else's: the back swings in, says one word — red for mafia,
+     green for not — holds, and swings back out.
+
+     Two animations, one gesture. `.verdict-face` is the back, and it is the
+     only thing that rotates; `.verdict-turning` is the front underneath,
+     which does nothing but get out of the way. They are separate because the
+     front, in the morning reveal, is a Framer Motion card whose transform is
+     owned by the layout projection — see officer-verdict.tsx. So the front
+     cross-fades on a timeline hand-matched to the back's swing: it is gone
+     before the back is flat, and back before the back is edge-on. Retime one
+     and you must retime the other, or the card will show both faces at once
+     or neither.
 
      The 5s duration is the exposure window itself, and it is mirrored by
      VERDICT_MS in src/components/game/officer-verdict.tsx, which unmounts
-     the class. Change both together, or the frame will fade early and sit
-     invisible, or vanish mid-glow.
+     both classes. Change them together, or the card will turn back early and
+     sit blank, or vanish mid-turn.
 
      Colours come from the public reveal's tokens on purpose: --color-blood
      and --color-saved are not the mafia and doctor role colours, so nothing
@@ -343,29 +444,56 @@
     --verdict-hot: #4ade80;
   }
 
-  .verdict-frame {
-    animation: verdict-frame 5000ms ease-out forwards;
+  .verdict-face {
+    pointer-events: none;
+    color: var(--verdict-hot);
+    border-color: var(--verdict);
+    /* Opaque, so it hides the front face rather than blending with it. */
+    background-color: color-mix(
+      in oklab,
+      var(--verdict) 16%,
+      var(--color-ink-900)
+    );
+    box-shadow: 0 0 14px 2px color-mix(in oklab, var(--verdict) 35%, transparent);
+    /* Spun around the card's own vertical axis, with the perspective inline
+       because there is no wrapper to hang it on — the cell holds a Framer
+       card the turn must not touch. */
+    transform-origin: center;
+    backface-visibility: hidden;
+    animation: verdict-turn 5000ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   }
 
-  @keyframes verdict-frame {
+  @keyframes verdict-turn {
+    /* Edge-on: zero width, nothing to see. */
     0% {
-      border-color: var(--color-ink-700);
-      box-shadow: 0 0 0 0 transparent;
+      transform: perspective(700px) rotateY(-90deg);
     }
-    6% {
-      border-color: var(--verdict-hot);
-      box-shadow: 0 0 22px 4px
-        color-mix(in oklab, var(--verdict) 65%, transparent);
+    9%,
+    94% {
+      transform: perspective(700px) rotateY(0deg);
     }
-    16%,
-    84% {
-      border-color: var(--verdict);
-      box-shadow: 0 0 12px 2px
-        color-mix(in oklab, var(--verdict) 40%, transparent);
+    /* Away the other way, so it reads as continuing to turn rather than
+       retracing the swing it came in on. */
+    100% {
+      transform: perspective(700px) rotateY(90deg);
+    }
+  }
+
+  .verdict-turning {
+    animation: verdict-turn-away 5000ms ease-out forwards;
+  }
+
+  @keyframes verdict-turn-away {
+    0% {
+      opacity: 1;
+    }
+    /* Clear before the back is flat (9%), back after it has left (94%). */
+    7%,
+    95% {
+      opacity: 0;
     }
     100% {
-      border-color: var(--color-ink-700);
-      box-shadow: 0 0 0 0 transparent;
+      opacity: 1;
     }
   }
 
@@ -427,15 +555,29 @@
       animation: none;
       opacity: 0;
     }
+    /* The break never reaches here — reduced motion skips the centred card
+       entirely, and only the centred card splits. Pinned anyway so a shard
+       that did mount would sit flat over the face it is a copy of. */
+    .night-shard {
+      animation: none;
+    }
+    .night-shard-heal {
+      animation: none;
+      opacity: 0;
+    }
     .night-revive-frame {
       animation: none;
       border-color: var(--color-saved);
     }
-    /* No flare and no fade, but the verdict still has to be legible: a flat
-       frame for as long as the class is mounted. */
-    .verdict-frame {
+    /* No turn, but the verdict still has to be legible: the back face is
+       simply up, flat, for as long as the class is mounted. The front stays
+       where it is — the back is opaque and covers it. */
+    .verdict-face {
       animation: none;
-      border-color: var(--verdict);
+      transform: none;
+    }
+    .verdict-turning {
+      animation: none;
     }
   }
 
