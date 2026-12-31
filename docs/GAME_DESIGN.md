@@ -83,10 +83,19 @@ get it back. Pressing it:
 1. A highlight walks randomly across the table and slows to a stop.
 2. The chosen card **lifts out of the grid and grows to the centre of the screen** over a
    dimmed backdrop, like a modal.
-3. A red slash cuts across it and they fall — grey, struck through.
+3. Something kills them and they fall — grey, struck through. There are six ways to go:
+   a blade, electrocution, poison, dropping dead, a car, and gunfire.
 4. If the doctor got there first, the grey lifts: green light sweeps up through the card
    and the cut heals shut.
 5. The card settles back into its slot in the grid.
+
+Which of the six it is comes from the room and the day (`killFor` in `kill-scene.tsx`), so
+every phone shows the same one, none repeats until all have been seen, and it says nothing
+about who did it.
+
+**The one who died finds out with everyone else.** Their "you have been killed" or "you have
+been put out" screen, and the grey that follows it, wait until the reveal has finished on
+their phone. If the phase moves on first, they appear then.
 
 A save is therefore not a different ending but **the same ending undone** — the table
 watches the kill land before it sees it reversed, which is where the drama is.
@@ -131,7 +140,7 @@ grid. A death that ends the game skips `DAY_DISCUSSION` or `DAY_RESULT`, so the 
 plays its reveal first and then moves to the end screen (`lynch-reveal.tsx`,
 `play-screen.tsx`).
 
-**Sound.** The kill, the save and the verdict each have a sting, and the night has music.
+**Sound.** Each way to die, the save and the verdict have a sting, and the night has music.
 The phones share a room, so only the host's starts with sound on; every phone has the same
 switch at the foot of the screen. Sounds follow what the whole table is shown, never a role
 or a tap (`src/lib/sound.ts`). They are original, written by `scripts/make-sounds.mjs`, and

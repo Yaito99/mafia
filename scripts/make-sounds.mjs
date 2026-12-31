@@ -11,6 +11,8 @@
  * timings here, change them there:
  *
  *   kill.wav    the hit is 0.44s in      GROW_MS in night-reveal.tsx
+ *   electric, poison, collapse, car, shot: the same 0.44s, and then the
+ *               .kill-* animations        globals.css, kill-scene.tsx
  *   thrown.wav  kick 0.15s, splash 1.95s .lynch-throw in globals.css
  */
 
@@ -19,7 +21,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const OUT = new URL("../public/sounds/", import.meta.url);
 const TAU = Math.PI * 2;
 
-// Seeded, so a rebuild writes byte-identical files.
+// Seeded, so a rebuild writes byte-identical files. Add new sounds at the
+// end: one in the middle would shift the noise in every one after it.
 let seed = 7;
 const noise = () => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -257,4 +260,144 @@ mkdirSync(OUT, { recursive: true });
   }
   reverb(tr, 0.8, 3.2, true);
   save("night.wav", tr, { peak: 0.6, fade: 0 });
+}
+
+// --- the other ways to die ---------------------------------------------------
+// All start with the same half-second of dread, and end on the same low chord.
+const LEAD = 0.44;
+
+function dread(tr) {
+  const breath = lowpass();
+  add(tr, 0, LEAD, (t, dt) => breath(noise(), 300 + 4000 * (t / LEAD) ** 2, dt) * (t / LEAD) ** 2 * 0.5);
+}
+function lowChord(tr, at, gain = 1) {
+  for (const hz of [55, 82.4, 116.5, 155.6]) {
+    const o = osc(saw);
+    const lp = lowpass();
+    add(tr, at, 2, (t, dt) => lp(o(hz, dt), 260 + 1400 * decay(t, 0.15), dt) * attack(t, 0.01) * decay(t, 0.5) * 0.3 * gain);
+  }
+  const o = osc();
+  add(tr, at, 1, (t, dt) => o(38 + 60 * decay(t, 0.05), dt) * decay(t, 0.28) * gain);
+}
+function thud(tr, at, gain = 1) {
+  const o = osc();
+  const lp = lowpass();
+  add(tr, at, 0.5, (t, dt) => (o(42 + 90 * decay(t, 0.03), dt) * decay(t, 0.12) * 1.3 + lp(noise(), 900, dt) * decay(t, 0.04) * 1.6) * gain);
+}
+
+{
+  const tr = track(3.4, 24000);
+  dread(tr);
+  // Mains hum, torn up. The bolts are at 0, 180, 420 and 700ms.
+  const hum = osc(saw);
+  const hum2 = osc(saw);
+  add(tr, LEAD, 1.1, (t, dt) => (hum(100, dt) + hum2(151, dt)) * (0.5 + 0.5 * Math.sign(Math.sin(TAU * 23 * t + 3 * Math.sin(TAU * 3 * t)))) * 0.22);
+  for (const at of [0, 0.18, 0.42, 0.7]) {
+    const hp = lowpass();
+    let hold = 0;
+    add(tr, LEAD + at, 0.4, (t, dt) => {
+      const x = noise();
+      if (Math.abs(noise()) > 0.8) hold = noise();
+      return ((x - hp(x, 1800, dt)) * 0.6 + hold * 0.7) * decay(t, 0.11);
+    });
+  }
+  thud(tr, LEAD + 1.35, 0.8);
+  lowChord(tr, LEAD + 1.35, 0.8);
+  reverb(tr, 0.45, 1.8);
+  save("electric.wav", tr, { fade: 0.6 });
+}
+
+{
+  const tr = track(4, 24000);
+  dread(tr);
+  // Three swallows, then it starts to work.
+  for (const at of [0.05, 0.32, 0.58]) {
+    const o = osc();
+    add(tr, LEAD + at, 0.16, (t, dt) => o(190 + 1500 * t, dt) * Math.sin((Math.PI * t) / 0.16) * 0.7);
+  }
+  for (let i = 0; i < 16; i++) {
+    const o = osc();
+    const hz = 260 + 340 * Math.abs(noise());
+    add(tr, LEAD + 0.75 + i * 0.075, 0.1, (t, dt) => o(hz * (1 + 6 * t), dt) * attack(t, 0.006) * decay(t, 0.025) * 0.3);
+  }
+  for (const detune of [1, 1.059, 1.414]) {
+    const o = osc();
+    add(tr, LEAD + 0.5, 1.6, (t, dt) => o(330 * detune * 2 ** (-0.9 * t) * (1 + 0.02 * Math.sin(TAU * 6 * t)), dt) * Math.sin((Math.PI * t) / 1.6) * 0.16);
+  }
+  lowChord(tr, LEAD + 1.85, 0.85);
+  reverb(tr, 0.6, 2.2);
+  save("poison.wav", tr, { fade: 0.7 });
+}
+
+{
+  const tr = track(4, 24000);
+  dread(tr);
+  const beat = (at, gain) => {
+    for (const [offset, hz, g] of [[0, 62, 1], [0.15, 50, 0.75]]) {
+      const o = osc();
+      add(tr, at + offset, 0.3, (t, dt) => o(hz + 30 * decay(t, 0.02), dt) * attack(t, 0.005) * decay(t, 0.07) * gain * g);
+    }
+  };
+  beat(LEAD + 0.02, 1.2);
+  beat(LEAD + 0.7, 0.6);
+  // The breath goes out as they start to tip.
+  const sigh = lowpass();
+  add(tr, LEAD + 1.0, 0.6, (t, dt) => sigh(noise(), 1500 - 1900 * t, dt) * Math.sin((Math.PI * t) / 0.6) * 0.35);
+  thud(tr, LEAD + 1.71, 1.3);
+  thud(tr, LEAD + 1.9, 0.35);
+  lowChord(tr, LEAD + 1.73, 0.7);
+  reverb(tr, 0.5, 2);
+  save("collapse.wav", tr, { fade: 0.7 });
+}
+
+{
+  const tr = track(3.8, 24000);
+  const HIT = LEAD + 0.42;
+  // Coming, then gone: the pitch falls as it passes.
+  const engine = osc(saw);
+  const engine2 = osc(saw);
+  const lp = lowpass();
+  add(tr, 0, 2, (t, dt) => {
+    const hz = t < HIT ? 78 + 26 * t : 70 - 12 * (t - HIT);
+    const near = t < HIT ? (t / HIT) ** 2 : decay(t - HIT, 0.4);
+    return lp(engine(hz, dt) + engine2(hz * 1.51, dt), 300 + 1500 * near, dt) * near * 0.7;
+  });
+  for (const hz of [349, 440]) {
+    const o = osc(saw);
+    const l = lowpass();
+    add(tr, 0.12, HIT + 0.1, (t, dt) => l(o(hz * (t < HIT - 0.12 ? 1 : 0.88), dt), 2200, dt) * attack(t, 0.02) * attack(HIT + 0.1 - t, 0.05) * 0.24);
+  }
+  thud(tr, HIT, 1.4);
+  const metal = lowpass();
+  add(tr, HIT, 0.7, (t, dt) => {
+    const x = noise();
+    return (x - metal(x, 900, dt)) * decay(t, 0.11) * 0.9;
+  });
+  for (const hz of [523, 811, 1277, 1933]) {
+    const o = osc();
+    add(tr, HIT, 0.8, (t, dt) => o(hz, dt) * decay(t, 0.14) * 0.14);
+  }
+  thud(tr, LEAD + 1.14, 0.8);
+  lowChord(tr, LEAD + 1.16, 0.7);
+  reverb(tr, 0.45, 1.9);
+  save("car.wav", tr, { fade: 0.7 });
+}
+
+{
+  const tr = track(3.4, 24000);
+  dread(tr);
+  for (const at of [0, 0.13, 0.26, 0.39, 0.52]) {
+    const crack = lowpass();
+    const o = osc();
+    add(tr, LEAD + at, 0.35, (t, dt) => crack(noise(), 700 + 9000 * decay(t, 0.02), dt) * decay(t, 0.045) * 2 + o(60 + 120 * decay(t, 0.02), dt) * decay(t, 0.06));
+  }
+  // The brass, landing.
+  for (const [at, hz] of [[0.42, 3100], [0.6, 3700], [0.71, 2850], [0.88, 3400], [1.02, 3950]]) {
+    const o = osc();
+    const o2 = osc();
+    add(tr, LEAD + at, 0.3, (t, dt) => (o(hz, dt) + 0.5 * o2(hz * 1.53, dt)) * decay(t, 0.045) * 0.1);
+  }
+  lowChord(tr, LEAD + 0.85, 0.9);
+  reverb(tr, 0.5, 2.1);
+  save("shot.wav", tr, { fade: 0.7 });
 }

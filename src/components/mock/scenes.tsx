@@ -10,6 +10,8 @@ import { PlayView, type PlayActions, type PlayViewProps } from "@/components/gam
 import { EndView, type EndActions } from "@/components/game/end-view";
 import { RoleCard } from "@/components/game/role-card";
 import { MorningCard } from "@/components/game/morning-card";
+import { KILL_KINDS } from "@/components/game/kill-scene";
+import { NightReveal } from "@/components/game/night-reveal";
 import { GameLog } from "@/components/game/game-log";
 import { Button } from "@/components/ui/button";
 import { PhaseBanner } from "@/components/shared/phase-banner";
@@ -622,9 +624,32 @@ export const SCENES: Scene[] = [
         players={mockPlayers({ dead: [6] })}
         room={mockRoom({ phase: "night", day: 2, remaining: 31 })}
         remaining={31}
+        logs={LOGS_AFTER_NIGHT_1}
       />
     ),
   },
+
+  // --- Ways to die ----------------------------------------------------------
+  // One each, to be played with the gallery's reveal button. In a game the room
+  // and the day pick which (killFor in kill-scene.tsx).
+  ...KILL_KINDS.flatMap((kill): Scene[] =>
+    (["killed", "saved"] as const).map((outcome) => ({
+      id: `kill-${kill}-${outcome}`,
+      group: "Ways to die",
+      title: `${kill}, ${outcome}`,
+      render: () => (
+        <main className="flex w-full flex-1 flex-col px-5 py-6">
+          <NightReveal
+            players={mockPlayers({ dead: outcome === "killed" ? [6] : [] })}
+            targetId={playerId(6)}
+            outcome={outcome}
+            kill={kill}
+            className="flex-1"
+          />
+        </main>
+      ),
+    })),
+  ),
 
   // --- Morning -------------------------------------------------------------
   {

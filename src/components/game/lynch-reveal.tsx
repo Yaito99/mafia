@@ -7,6 +7,7 @@ import {
   ManualRevealContext,
   PreloadFace,
   RevealCard,
+  useReportSettled,
 } from "@/components/game/night-reveal";
 import { useT } from "@/lib/i18n/provider";
 import { playSound } from "@/lib/sound";
@@ -47,23 +48,31 @@ const SPLASH_MS = 1700;
 export function LynchReveal({
   players,
   targetId,
+  played = false,
+  onSettled,
   meId,
   onSelectMe,
 }: {
   players: Player[];
   /** Whoever was voted out. */
   targetId: string;
+  /** As in NightReveal: already watched on this phone, so start from the end. */
+  played?: boolean;
+  onSettled?: (settled: boolean) => void;
   meId: string;
   onSelectMe: () => void;
 }) {
   const { manual, run } = useContext(ManualRevealContext);
-  const [phase, setPhase] = useState<Phase>(manual ? "idle" : "waiting");
+  const [skip] = useState(played && !manual);
+  const [phase, setPhase] = useState<Phase>(
+    manual ? "idle" : skip ? "done" : "waiting",
+  );
   const reduced = useReducedMotion();
   const t = useT();
 
   // As in NightReveal: in /mock, wait for a press made after this mounted.
   const [mountedAtRun] = useState(run);
-  const armed = !manual || run > mountedAtRun;
+  const armed = manual ? run > mountedAtRun : !skip;
 
   // Nothing here may depend on `players`: it is a new array on every tick of
   // the clock, and would restart the throw four times a second.
@@ -98,6 +107,7 @@ export function LynchReveal({
 
   const away = phase === "lifted" || phase === "thrown" || phase === "sunk";
   const settled = phase === "idle" || phase === "done";
+  useReportSettled(settled, onSettled);
   const target = players.find((p) => p.id === targetId);
   const scale = gridScale(players.length);
 

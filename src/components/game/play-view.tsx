@@ -13,6 +13,7 @@ import { NightReveal } from "@/components/game/night-reveal";
 import { LynchReveal } from "@/components/game/lynch-reveal";
 import { PauseButton, PauseOverlay, PlayFooter } from "@/components/game/pause-overlay";
 import { SoundToggle } from "@/components/game/sound-toggle";
+import { killFor } from "@/components/game/kill-scene";
 import { DeathFrame } from "@/components/game/death-curtain";
 import {
   officerVerdict,
@@ -64,6 +65,8 @@ export interface PlayViewProps {
   remaining: number | null;
   /** Seconds the host has had the game frozen. Null while it runs. */
   pausedFor: number | null;
+  /** The reveal on screen has finished, with the log entry it was playing. */
+  onRevealed?: (entryId: number) => void;
   actions: PlayActions;
 }
 
@@ -98,6 +101,7 @@ export function PlayView({
   voteCalls,
   remaining,
   pausedFor,
+  onRevealed,
   actions,
 }: PlayViewProps) {
   const t = useT();
@@ -130,10 +134,36 @@ export function PlayView({
       }
     : null;
   // Whoever today's vote put out. Null on a tie or a table that could not agree.
-  const lynchedId =
-    logs.find(
-      (l) => l.kind === "lynch_result" && l.day_number === room.day_number,
-    )?.body.died ?? null;
+  const lynchEntry = logs.find(
+    (l) => l.kind === "lynch_result" && l.day_number === room.day_number,
+  );
+  const lynchedId = lynchEntry?.body.died ?? null;
+
+  // The last reveal this phone has watched to the end, by its log entry. By
+  // entry and not by day, because a rematch in the same room starts at day 1
+  // again on a screen that may still be mounted.
+  const [watchedId, setWatchedId] = useState<number | null>(null);
+  function settled(entryId: number, done: boolean) {
+    setWatchedId(done ? entryId : null);
+    if (done) onRevealed?.(entryId);
+  }
+
+  // My own death, for as long as the table has not been shown it. The server
+  // flips `is_alive` as the phase ends, and a refetch can bring that here ahead
+  // of the new phase or of the log, so both of those count as not shown.
+  const myDeath = me.is_alive
+    ? undefined
+    : logs.find((l) => l.body.died === me.id);
+  const deathHidden =
+    !me.is_alive &&
+    (myDeath
+      ? myDeath.day_number === room.day_number &&
+        (myDeath.kind === "lynch_result"
+          ? room.phase === "day_vote" ||
+            (room.phase === "day_result" && watchedId !== myDeath.id)
+          : room.phase === "night" ||
+            (room.phase === "day_discussion" && watchedId !== myDeath.id))
+      : room.phase === "night" || room.phase === "day_vote");
   const phaseTotal =
     room.phase === "night"
       ? room.config.timers.night
@@ -171,7 +201,12 @@ export function PlayView({
   // clock is the reassurance that nobody lost their time.
   if (paused) {
     return (
-      <DeathFrame me={me} logs={logs} className={SHELL}>
+      <DeathFrame
+        me={me}
+        logs={logs}
+        className={SHELL}
+        hold={deathHidden}
+      >
         <PhaseBanner
           phase={room.phase}
           day={room.day_number}
@@ -198,6 +233,8 @@ export function PlayView({
       me={me}
       logs={logs}
       className={SHELL}
+      hold={deathHidden}
+      curtain={room.status === "in_progress"}
       // Pinned to the screen, not laid out at the foot of the column, so a
       // full table that scrolls cannot carry it below the fold. SHELL keeps
       // its strip clear on everyone's phone. See pause-overlay.tsx.
@@ -228,7 +265,8 @@ export function PlayView({
             count={voteCalls.length}
             living={callersCount}
             mine={voteCalls.some((c) => c.player_id === me.id)}
-            disabled={!me.is_alive}
+            // Greying it out would tell them before the reveal does.
+            disabled={!me.is_alive && !deathHidden}
             onToggle={actions.callVote}
           />
         </div>
@@ -264,14 +302,17 @@ export function PlayView({
           <div className="flex flex-1 flex-col gap-4">
             {/* The reveal replaces the player grid while it is on screen —
                 it IS a player grid, with the night played out across it.
-                Keyed by day so each morning animates once; a re-render from a
+                Keyed by its log entry so each morning animates once; a re-render from a
                 Realtime refetch must not restart it. */}
-            {nightReveal ? (
+            {nightReveal && nightEntry ? (
               <NightReveal
-                key={room.day_number}
+                key={nightEntry.id}
                 players={players}
                 targetId={nightReveal.targetId}
                 outcome={nightReveal.outcome}
+                kill={killFor(room.id, room.day_number)}
+                played={watchedId === nightEntry.id}
+                onSettled={(done) => settled(nightEntry.id, done)}
                 verdict={verdict}
                 meId={me.id}
                 onSelectMe={() => setPeeking(true)}
@@ -303,11 +344,13 @@ export function PlayView({
         )}
 
         {room.phase === "day_result" &&
-          (lynchedId ? (
+          (lynchedId && lynchEntry ? (
             <LynchReveal
-              key={room.day_number}
+              key={lynchEntry.id}
               players={players}
               targetId={lynchedId}
+              played={watchedId === lynchEntry.id}
+              onSettled={(done) => settled(lynchEntry.id, done)}
               meId={me.id}
               onSelectMe={() => setPeeking(true)}
             />

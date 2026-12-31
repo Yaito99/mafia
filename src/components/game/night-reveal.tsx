@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PlateName } from "@/components/shared/player-tile";
 import { PortraitPlate } from "@/components/shared/portrait-plate";
@@ -15,6 +22,11 @@ import {
   VerdictFace,
   type OfficerVerdict,
 } from "@/components/game/officer-verdict";
+import {
+  KILLS,
+  KillScene,
+  type KillKind,
+} from "@/components/game/kill-scene";
 import { useT } from "@/lib/i18n/provider";
 import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
@@ -30,7 +42,8 @@ import type { Player } from "@/types/database";
  *   1. A highlight walks randomly across the table and slows to a stop.
  *   2. The chosen card lifts out of the grid and grows to the centre of the
  *      screen over a dimmed backdrop.
- *   3. A red slash cuts across it and they fall — grey, struck through.
+ *   3. Something kills them — a blade, a car, any of the six in
+ *      kill-scene.tsx — and they fall: grey, struck through.
  *   4. If the doctor got there first, the grey lifts: green light sweeps up
  *      through the card and the cut heals shut.
  *   5. The card settles back into its slot in the grid.
@@ -67,7 +80,6 @@ const STEPS = 20;
 /** Beat on the target before it lifts, so the landing registers. */
 const SETTLE_MS = 300;
 const GROW_MS = 440;
-const SLASH_MS = 520;
 /** Long enough that the death lands before it is taken back. */
 const FALLEN_MS = 850;
 const REVIVE_MS = 1250;
@@ -123,11 +135,28 @@ export function MockManualReveal({
   );
 }
 
+/**
+ * Tells the screen whether a reveal is still to come or under way, so that
+ * nothing else gives the ending away first. `idle` is /mock waiting for its
+ * trigger, where the grid already shows the truth.
+ */
+export function useReportSettled(
+  settled: boolean,
+  onSettled?: (settled: boolean) => void,
+): void {
+  // An effect event, because the callback is a new one on every tick.
+  const report = useEffectEvent((value: boolean) => onSettled?.(value));
+  useEffect(() => report(settled), [settled]);
+}
+
 export function NightReveal({
   players,
   /** Whoever the mafia chose. The highlight lands here. */
   targetId,
   outcome,
+  kill,
+  played = false,
+  onSettled,
   verdict,
   meId,
   onSelectMe,
@@ -136,6 +165,14 @@ export function NightReveal({
   players: Player[];
   targetId: string;
   outcome: "killed" | "saved";
+  /** How. See killFor() in kill-scene.tsx. */
+  kill: KillKind;
+  /**
+   * This phone has already watched it, so start from the end. A pause takes
+   * the grid off the screen and puts it back, which must not kill them twice.
+   */
+  played?: boolean;
+  onSettled?: (settled: boolean) => void;
   /**
    * The officer's own result, framed on the investigated player's card once
    * the reveal is out of the way. Null for every other role — this grid is
@@ -153,7 +190,11 @@ export function NightReveal({
   className?: string;
 }) {
   const { manual, run } = useContext(ManualRevealContext);
-  const [phase, setPhase] = useState<Phase>(manual ? "idle" : "cycling");
+  // `played` changes the moment the reveal ends, and only its first value counts.
+  const [skip] = useState(played && !manual);
+  const [phase, setPhase] = useState<Phase>(
+    manual ? "idle" : skip ? "done" : "cycling",
+  );
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const reduced = useReducedMotion();
   const t = useT();
@@ -165,7 +206,7 @@ export function NightReveal({
   // which is what the mount-time baseline is for. Without it, every morning
   // scene would autoplay as soon as the trigger had been pressed once.
   const [mountedAtRun] = useState(run);
-  const armed = !manual || run > mountedAtRun;
+  const armed = manual ? run > mountedAtRun : !skip;
 
   // Who is at the table, as a value. The effect below must not depend on the
   // `players` array itself: PlayView re-renders with the clock four times a
@@ -173,6 +214,10 @@ export function NightReveal({
   // brings another. Depending on it restarted the sequence on each tick, so the
   // highlight shuffled forever and never landed.
   const seats = players.map((p) => p.id).join(",");
+
+  // With reduced motion there is no centred card, so there is nowhere for a car
+  // to come from. The cut is the one that can be drawn on a tile.
+  const kind: KillKind = reduced ? "blade" : kill;
 
   useEffect(() => {
     const timers: number[] = [];
@@ -197,7 +242,7 @@ export function NightReveal({
       // lint rightly rejects. One mechanism for every transition.
       at(0, () => {
         setHighlightId(targetId);
-        playSound("kill");
+        playSound(KILLS[kind].sound);
         setPhase(outcome === "saved" ? "revived" : "fallen");
       });
       return clear;
@@ -228,13 +273,13 @@ export function NightReveal({
 
     const focusAt = elapsed + SETTLE_MS;
     const slashAt = focusAt + GROW_MS;
-    const fallenAt = slashAt + SLASH_MS;
+    const fallenAt = slashAt + KILLS[kind].strikeMs;
 
     at(focusAt, () => {
       setPhase("focus");
-      // Starts with the lift, not the slash: the first GROW_MS of the recording
-      // is the breath in, and its hit lands as the cut is drawn.
-      playSound("kill");
+      // Starts with the lift, not the strike: the first GROW_MS of every
+      // recording is the breath in, and what follows lands with the picture.
+      playSound(KILLS[kind].sound);
     });
     at(slashAt, () => setPhase("slash"));
     at(fallenAt, () => setPhase("fallen"));
@@ -251,10 +296,19 @@ export function NightReveal({
     }
 
     return clear;
-  }, [seats, targetId, outcome, reduced, armed, run]);
+  }, [seats, targetId, outcome, kind, reduced, armed, run]);
+
+  useReportSettled(
+    phase === "idle" ||
+      phase === "done" ||
+      // Where reduced motion stops.
+      (Boolean(reduced) && (phase === "fallen" || phase === "revived")),
+    onSettled,
+  );
 
   const revived = phase === "revived";
-  const cut = phase === "slash" || phase === "fallen" || revived;
+  const struck = phase === "slash" || phase === "fallen" || revived;
+  const cut = struck && kind === "blade";
   const fallen = phase === "fallen" || revived;
   const focused =
     !reduced &&
@@ -368,17 +422,19 @@ export function NightReveal({
 
       {/* Deliberately outside AnimatePresence — see the note above. */}
       {focused && target ? (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
-          <RevealCard
-            layoutId={`night-reveal-${target.id}`}
-            player={target}
-            dead={fallen && !revived}
-            cut={cut}
-            split={fallen}
-            revived={revived}
-            scale={scale}
-            big
-          />
+        <div className="@container-size pointer-events-none fixed inset-0 z-40 flex items-center justify-center overflow-hidden">
+          <KillScene kind={kind} struck={struck} revived={revived}>
+            <RevealCard
+              layoutId={`night-reveal-${target.id}`}
+              player={target}
+              dead={fallen && !revived}
+              cut={cut}
+              split={fallen && kind === "blade"}
+              revived={revived}
+              scale={scale}
+              big
+            />
+          </KillScene>
         </div>
       ) : null}
 

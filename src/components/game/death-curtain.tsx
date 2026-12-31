@@ -13,8 +13,8 @@ import type { GameLogEntry, Player } from "@/types/database";
  *
  * Two things, deliberately in one file because they are one idea:
  *
- *   1. The curtain. A full grey page over everything, the moment the server
- *      says you are out. It names what happened and nothing else, and it waits
+ *   1. The curtain. A full grey page over everything, once the table has
+ *      watched it happen. It names what happened and nothing else, and it waits
  *      for a tap — no timer, because a phone face-down on a table must not
  *      swallow the one screen the player has been waiting all game for.
  *   2. The grey. Once dismissed, the game is still there and still readable,
@@ -87,6 +87,8 @@ export function DeathFrame({
   me,
   logs,
   className,
+  hold = false,
+  curtain = true,
   footer,
   children,
 }: {
@@ -94,6 +96,13 @@ export function DeathFrame({
   logs: GameLogEntry[];
   /** The shell classes the screen would use alive. Greyed when it is not. */
   className: string;
+  /**
+   * The table has not been shown this death yet. Until it has, the player who
+   * died sees what everybody sees: no curtain, and no grey.
+   */
+  hold?: boolean;
+  /** False once the game is over, when the end screen says it instead. */
+  curtain?: boolean;
   /**
    * Fixed chrome pinned to the screen rather than laid out in the column — the
    * host's pause button. Rendered as a sibling of <main> for the same reason
@@ -106,7 +115,7 @@ export function DeathFrame({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const dead = !me.is_alive;
+  const dead = !me.is_alive && !hold;
   const { open, dismiss } = useDeathMoment(me.is_alive);
 
   return (
@@ -128,7 +137,7 @@ export function DeathFrame({
       <DeathCurtain
         me={me}
         cause={deathCause(me, logs)}
-        open={open}
+        open={open && !hold && curtain}
         onDismiss={dismiss}
       />
     </>
@@ -165,8 +174,7 @@ function DeathCurtain({
           aria-modal="true"
           aria-label={t.death.title}
           // Under the grain (z-50) like every other surface, over the morning
-          // reveal (z-40) — which, if you were the one attacked, is playing
-          // your own death out underneath this.
+          // reveal (z-40), which has finished by the time this opens.
           className="dead-page fixed inset-0 z-45 flex flex-col items-center justify-center gap-10 px-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * The game's sound: three stings and the night music.
+ * The game's sound: a sting for each reveal, and the night music.
  *
  * Everything here is public. A sound plays because of something the whole table
  * is being shown, never because of a role or a tap — a phone that made a noise
@@ -20,12 +20,19 @@ import { useEffect, useSyncExternalStore } from "react";
 
 const FILES = {
   kill: "/sounds/kill.wav",
+  electric: "/sounds/electric.wav",
+  poison: "/sounds/poison.wav",
+  collapse: "/sounds/collapse.wav",
+  car: "/sounds/car.wav",
+  shot: "/sounds/shot.wav",
   saved: "/sounds/saved.wav",
   thrown: "/sounds/thrown.wav",
   night: "/sounds/night.wav",
 } as const;
 
 type Sound = keyof typeof FILES;
+/** One for each way to die. See kill-scene.tsx. */
+export type KillSound = Exclude<Sound, "saved" | "thrown" | "night">;
 
 const STORAGE_KEY = "mafia.sound";
 const NIGHT_GAIN = 0.4;

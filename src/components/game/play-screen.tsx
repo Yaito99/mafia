@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ScreenLoader } from "@/components/shared/screen-loader";
@@ -14,23 +14,30 @@ import { useT } from "@/lib/i18n/provider";
 import type { GamePhase } from "@/lib/game/phases";
 import type { GameLogEntry, Player } from "@/types/database";
 
-/** Long enough for either reveal to finish, and a second to take it in. */
-const FINALE_MS = 6500;
+/** A moment to take in how it ended, once the last reveal is over. */
+const FINALE_LINGER_MS = 1200;
+/** In case it never reports back. Longer than any reveal takes. */
+const FINALE_CAP_MS = 12000;
 
 /**
- * The phase whose reveal shows how the game was decided, or null if there is
- * nothing to show.
+ * The death that decided the game and the phase that shows it, or null if there
+ * is nothing to show.
  *
  * The death that ends a game takes the room straight to `ended`, past the
  * screen that would have played it, and it is the one the table most wants to
  * see.
  */
-function finalePhase(logs: GameLogEntry[]): GamePhase | null {
+function finaleOf(
+  logs: GameLogEntry[],
+): { id: number; phase: GamePhase } | null {
   const last = logs.findLast(
     (l) => l.kind === "night_result" || l.kind === "lynch_result",
   );
   if (!last?.body.died) return null;
-  return last.kind === "lynch_result" ? "day_result" : "day_discussion";
+  return {
+    id: last.id,
+    phase: last.kind === "lynch_result" ? "day_result" : "day_discussion",
+  };
 }
 
 /**
@@ -52,7 +59,10 @@ export function PlayScreen() {
   // Here rather than in PlayView, so /mock does not play it.
   useNightMusic(room?.phase === "night" && room.paused_at === null);
 
-  const finale = room?.status === "finished" ? finalePhase(state.logs) : null;
+  const finale = room?.status === "finished" ? finaleOf(state.logs) : null;
+  const finaleId = finale?.id ?? null;
+  const [revealedId, setRevealedId] = useState<number | null>(null);
+  const finaleOver = finaleId !== null && revealedId === finaleId;
   // Only for a phone that was here when it happened. One that reloads later, or
   // comes back to this screen, goes straight on.
   const sawPlay = useRef(false);
@@ -67,10 +77,14 @@ export function PlayScreen() {
         sawPlay.current = false;
         router.replace(`/room/${code}/end`);
       },
-      finale && sawPlay.current ? FINALE_MS : 0,
+      finaleId === null || !sawPlay.current
+        ? 0
+        : finaleOver
+          ? FINALE_LINGER_MS
+          : FINALE_CAP_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [room?.status, finale, code, router]);
+  }, [room?.status, finaleId, finaleOver, code, router]);
 
   useEffect(() => {
     if (!loading && !room) {
@@ -115,7 +129,7 @@ export function PlayScreen() {
 
   return (
     <PlayView
-      room={finale ? { ...room, phase: finale } : room}
+      room={finale ? { ...room, phase: finale.phase } : room}
       players={state.players}
       me={me}
       role={role}
@@ -127,6 +141,7 @@ export function PlayScreen() {
       voteCalls={state.voteCalls}
       remaining={remaining}
       pausedFor={pausedFor}
+      onRevealed={setRevealedId}
       actions={actions}
     />
   );
