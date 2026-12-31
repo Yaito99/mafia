@@ -22,15 +22,13 @@ export function GameLog({ logs }: { logs: GameLogEntry[] }) {
   }
 
   return (
-    <ol className="space-y-2.5">
+    <ol className="space-y-3.5">
       {entries.map((entry) => (
-        // Logical border and padding: the rule sits on the inline-start edge,
-        // which is the right in Arabic.
-        <li key={entry.id} className="border-ink-800 border-s-2 ps-3">
-          <p className="text-bone-500 text-[10px] tracking-widest uppercase">
+        <li key={entry.id} className="grid grid-cols-[5.5rem_1fr] gap-x-2">
+          <p className="font-display text-brass-500 text-[15px] leading-snug tracking-[0.03em] uppercase">
             {header(entry, t)}
           </p>
-          <p className="text-bone-300 text-sm leading-snug">
+          <p className="text-bone-50/85 text-[15px] leading-snug">
             {describe(entry, t)}
           </p>
         </li>

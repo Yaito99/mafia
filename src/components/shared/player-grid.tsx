@@ -14,79 +14,76 @@ import { cn } from "@/lib/utils";
  *     thirds of the phone empty wastes the one screen each phase gets.
  *
  * So the cell size is a function of the player count: five players get rows
- * twice as tall as fifteen do, and the avatar inside scales with them. The
+ * twice as tall as fifteen do, and the portrait inside scales with them. The
  * stretching itself is CSS — the grid is a flex child that grows, and its rows
  * are `minmax(min-content, 1fr)` so they split the leftover space evenly but
  * never collapse under their own content on a short screen.
  *
- * `gridScale` only picks the *floor* and the avatar size. The rows grow past
+ * `gridScale` only picks the *floor* and the type size. The rows grow past
  * `cell` on a tall phone; `cell` is what stops them shrinking on a small one.
  */
 
 export const GRID_COLUMNS = 3;
 
 export interface GridScale {
-  /** Avatar diameter. */
-  avatar: string;
   /**
-   * `sizes` for the portrait inside, in CSS pixels, kept equal to `avatar`.
-   * This is what next/image picks a srcset entry from, so it has to track the
-   * avatar class or the portrait renders soft — see player-avatar.tsx. A flat
-   * 64px here is what made the five- and six-player grids blurry, where the
-   * avatar is really 88–96px.
+   * `sizes` for the portrait, in CSS pixels. The portrait is square and as tall
+   * as its card allows (portrait-plate.tsx), so on a small table it is far
+   * wider than the third of a phone it is cropped to. This is what next/image
+   * picks a srcset entry from — understate it and the portrait renders soft.
    */
-  avatarSizes: string;
+  portraitSizes: string;
   /** 90 where the portrait is big enough for quality-75 gradients to band. */
-  avatarQuality?: number;
+  portraitQuality?: number;
   /** Nickname type size. */
   nickname: string;
   /** Floor for one cell, before the rows stretch to fill the screen. */
   cell: string;
 }
 
-/** What a tile looks like outside a height-filling grid — lobby, tallies. */
+/** What a tile looks like outside a height-filling grid — the lobby. */
 export const COMPACT_SCALE: GridScale = {
-  avatar: "size-14",
-  avatarSizes: "56px",
-  nickname: "text-xs",
-  cell: "min-h-22",
+  portraitSizes: "120px",
+  nickname: "text-base",
+  cell: "min-h-35",
 };
 
 /** By row count, since that is what the available height is divided by. */
 const BY_ROWS: Record<number, GridScale> = {
   1: {
-    avatar: "size-24",
-    avatarSizes: "96px",
-    avatarQuality: 90,
-    nickname: "text-sm",
-    cell: "min-h-38",
+    portraitSizes: "200px",
+    portraitQuality: 90,
+    nickname: "text-lg",
+    cell: "min-h-44",
   },
   2: {
-    avatar: "size-22",
-    avatarSizes: "88px",
-    avatarQuality: 90,
-    nickname: "text-sm",
-    cell: "min-h-34",
+    portraitSizes: "200px",
+    portraitQuality: 90,
+    nickname: "text-lg",
+    cell: "min-h-40",
   },
   3: {
-    avatar: "size-18",
-    avatarSizes: "72px",
-    avatarQuality: 90,
-    nickname: "text-sm",
-    cell: "min-h-28",
+    portraitSizes: "180px",
+    portraitQuality: 90,
+    nickname: "text-lg",
+    cell: "min-h-35",
   },
   4: {
-    avatar: "size-16",
-    avatarSizes: "64px",
-    nickname: "text-xs",
-    cell: "min-h-24",
+    portraitSizes: "130px",
+    nickname: "text-base",
+    cell: "min-h-30",
+  },
+  // A full table. The floor is what lets five rows share a phone with the
+  // banner; portraits are cropped to head and shoulders here.
+  5: {
+    portraitSizes: "120px",
+    nickname: "text-base",
+    cell: "min-h-26",
   },
 };
 
 /**
- * Cell geometry for a table of `playerCount`. 5–15 players is 2–5 rows, so
- * anything past four rows gets the compact tile — at that point the screen is
- * full and there is nothing left to grow into.
+ * Cell geometry for a table of `playerCount`. 5–15 players is 2–5 rows.
  */
 export function gridScale(playerCount: number): GridScale {
   const rows = Math.ceil(Math.max(playerCount, 1) / GRID_COLUMNS);

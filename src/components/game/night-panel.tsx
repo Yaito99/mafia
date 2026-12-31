@@ -65,8 +65,8 @@ export function NightPanel({
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="min-h-12">
-        <p className="text-bone-50 text-base">{t.roles[role].nightPrompt}</p>
+      <div className="min-h-7">
+        <p className="text-bone-50 text-lg">{t.roles[role].nightPrompt}</p>
       </div>
 
       {/* Bleeds past the screen's px-5 so the neighbouring cards peek from the

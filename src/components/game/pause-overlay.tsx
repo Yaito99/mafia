@@ -89,7 +89,7 @@ export function PauseOverlay({
         {isHost ? (
           <Button
             size="lg"
-            className="h-13 w-full text-base"
+            className="h-14 w-full rounded-sm text-[17px]"
             disabled={busy}
             onClick={resume}
           >
@@ -119,13 +119,11 @@ export function PauseOverlay({
  * screen with the one tap that actually matters — so it sits below everything,
  * reads as chrome, and never competes for the thumb.
  *
- * Fixed rather than the last row of the column, for two reasons. The phase
- * content sizes itself against the leftover height (see the flex note in
- * play-view.tsx), and a control the table never presses must not take a row of
- * the player grid away from everyone on the host's phone — the host would be
- * looking at smaller cards than the table all game. And on a full table, where
- * the column does scroll, the one control that stops the world is the one that
- * must not be below the fold.
+ * Fixed rather than the last row of the column: on a full table, where the
+ * column does scroll, the one control that stops the world is the one that must
+ * not be below the fold. The strip it sits in is reserved on every phone, not
+ * only the host's (SHELL in play-view.tsx), so the host is never looking at
+ * smaller cards than the rest of the table.
  *
  * Mount it OUTSIDE <main>: `.dead-view`'s filter makes <main> the containing
  * block for anything fixed inside it, so a dead host with a tall day column
@@ -166,7 +164,7 @@ export function PauseButton({ onPause }: { onPause: () => Promise<void> }) {
           content dissolves into the page rather than running into a bar.
           Pointer events stay off everywhere but the button itself, so a card
           under the fade is still tappable while you can still see it. */}
-      <div className="from-ink-950 w-full max-w-md bg-linear-to-t from-65% to-transparent px-5 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="from-ink-950 w-full max-w-md bg-linear-to-t from-65% to-transparent px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <Button
           variant="ghost"
           className="text-bone-500 pointer-events-auto h-10 w-full"

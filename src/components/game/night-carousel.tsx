@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { PlayerAvatar } from "@/components/shared/player-avatar";
+import Image from "next/image";
+import { avatarSrc, PortraitFallback } from "@/components/shared/player-avatar";
 import { useLocale, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { Player } from "@/types/database";
@@ -22,6 +23,16 @@ const FLICK_VELOCITY = 0.35;
  * where it belonged and no scroll ever happened.
  */
 const SETTLE_TIMEOUT_MS = 700;
+
+/**
+ * Nicknames run to 20 characters and the card is one line wide. Stepped down by
+ * length rather than truncated: at night the name is the thing being chosen.
+ */
+function nameSize(nickname: string): string {
+  if (nickname.length <= 8) return "text-6xl";
+  if (nickname.length <= 12) return "text-4xl";
+  return "text-2xl";
+}
 
 /**
  * One player at a time: swipe, or use the arrows.
@@ -320,16 +331,20 @@ export function NightCarousel({
               aria-selected={selected}
               disabled={disabled}
               onClick={() => onChoose(p)}
-              // @container so the avatar below can be measured against this
+              // @container so the portrait below can be measured against this
               // card rather than the viewport. overflow-hidden is not
               // decoration: it zeroes the flex item's automatic minimum size,
               // so an oversized child can never push the card past w-full and
               // desynchronise the snap points from stride().
+              //
+              // min-h-80 because everything inside is absolutely placed: the
+              // track's min-h-fit has nothing else to measure on a short phone.
               className={cn(
-                "@container flex w-full shrink-0 snap-center flex-col items-center justify-center gap-5 overflow-hidden rounded-2xl border p-6 transition-colors duration-200",
+                "@container relative min-h-80 w-full shrink-0 snap-center overflow-hidden rounded-xl border transition-colors duration-200",
                 "border-ink-700 bg-ink-900",
-                selected &&
-                  "border-brass-500 bg-brass-500/8 ring-brass-500/30 ring-2",
+                // Choosing somebody puts the lamp on them. Every other card
+                // stays in the dark — on every role's screen alike.
+                selected && "lamp border-brass-500 ring-brass-500 ring-1",
                 // The card covers most of the track, so it has to carry the
                 // drag cursor too or the affordance is only visible in the
                 // sliver of padding either side of it.
@@ -337,41 +352,58 @@ export function NightCarousel({
                 disabled && "cursor-not-allowed",
               )}
             >
-              {/* 100cqw is this card's content box, so the circle physically
-                  cannot be wider than the card it sits in — the viewport-based
-                  cap it replaces (55vw) had no idea the track was padded and
-                  overflowed the border on a narrow phone. The other two caps
-                  bind elsewhere: 14rem on a large phone, 30dvh on a short one
-                  where the card is wide but there is no height to spend. */}
-              <PlayerAvatar
-                avatarId={p.avatar_id}
-                nickname={p.nickname}
-                dead={!p.is_alive}
-                className="size-[min(100cqw,14rem,30dvh)]"
-                // Tracks that cap. 62vw covers the phones where 100cqw wins
-                // (72% of the screen, less padding); 224px is the 14rem ceiling
-                // everywhere above them.
-                sizes="(max-width: 480px) 62vw, 224px"
-                quality={90}
-              />
+              {/* Wider than the card on purpose, and cropped by it: shoulders
+                  run off both edges so the face can be as large as it goes.
+                  Masked out at the foot, because on a tall phone the card is
+                  longer than the portrait and the bust would end in a line. */}
+              <span
+                className={cn(
+                  "absolute top-[5%] left-1/2 block size-[140cqw] -translate-x-1/2 mask-b-from-65% mask-b-to-98% transition-[filter] duration-300",
+                  !selected && "brightness-[0.62] grayscale",
+                )}
+              >
+                <PortraitFallback
+                  avatarId={p.avatar_id}
+                  nickname={p.nickname}
+                  className="text-7xl"
+                >
+                  {(onError) => (
+                    <Image
+                      src={avatarSrc(p.avatar_id)}
+                      alt=""
+                      fill
+                      // 140% of a card that is 72% of the screen; the column
+                      // stops growing at max-w-md.
+                      sizes="(max-width: 448px) 101vw, 452px"
+                      quality={90}
+                      className="object-cover"
+                      onError={onError}
+                    />
+                  )}
+                </PortraitFallback>
+              </span>
 
-              {/* Name and prompt are one block, so the gap above the pair
-                  scales with the card and the gap between them never does.
-                  Both lines then sit at the same height on every card. */}
-              <span className="flex w-full flex-col items-center gap-1.5">
-                <span className="text-bone-50 w-full truncate text-center text-lg">
+              {/* Name and prompt over the foot of the portrait. Both sit at the
+                  same height on every card. */}
+              <span className="from-ink-950 via-ink-950/95 absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 bg-linear-to-t via-55% to-transparent px-4 pt-28 pb-8">
+                <span
+                  className={cn(
+                    "font-display text-bone-50 w-full truncate text-center leading-tight font-semibold tracking-[0.03em] uppercase",
+                    nameSize(p.nickname),
+                  )}
+                >
                   {p.nickname}
                 </span>
 
                 <span
                   className={cn(
-                    "flex h-5 items-center gap-1.5 text-xs tracking-widest uppercase",
-                    selected ? "text-brass-500" : "text-bone-500",
+                    "flex h-6 items-center gap-2 text-base font-medium",
+                    selected ? "text-brass-500" : "text-bone-300",
                   )}
                 >
                   {selected ? (
                     <>
-                      <Check className="size-3.5" strokeWidth={3} />
+                      <Check className="size-4.5" strokeWidth={3} />
                       {t.night.chosen}
                     </>
                   ) : (
@@ -384,7 +416,7 @@ export function NightCarousel({
         })}
       </div>
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 px-5">
         {/* Previous first in the DOM. The row is a flex container, so in Arabic
             it reverses on its own and Previous lands on the right — which is
             where "back" belongs in a right-to-left reading order. Only the
@@ -455,10 +487,9 @@ function ArrowButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      // 44px, the floor for a thumb target on a phone.
-      className="border-ink-700 bg-ink-850 text-bone-300 active:bg-ink-800 flex size-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-25"
+      className="border-ink-600 text-bone-50 active:bg-ink-800 flex size-14 shrink-0 items-center justify-center rounded-sm border disabled:opacity-35"
     >
-      <Icon className="size-5" />
+      <Icon className="size-6" />
     </button>
   );
 }

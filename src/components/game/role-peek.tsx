@@ -54,7 +54,7 @@ export function RolePeek({
           <RoleFace
             role={role}
             mafiaTeam={mafiaTeam}
-            className="aspect-3/4 max-h-[58dvh] w-full max-w-72"
+            className="relative min-h-110 w-full max-w-80"
           />
         </motion.div>
       ) : null}

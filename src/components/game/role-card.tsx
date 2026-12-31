@@ -1,6 +1,7 @@
 "use client";
 
 import { HoldToReveal } from "@/components/shared/hold-to-reveal";
+import { PortraitPlate } from "@/components/shared/portrait-plate";
 import { RoleEmblem } from "@/components/shared/role-emblem";
 import { roleMeta, type PlayerRole } from "@/lib/game/roles";
 import { useT } from "@/lib/i18n/provider";
@@ -30,21 +31,37 @@ export function RoleCard({
       showProgress={false}
       className={cn(
         "w-full perspective-distant",
-        compact ? "h-20" : "aspect-3/4 max-h-[58dvh]",
+        compact ? "h-16" : "min-h-110 flex-1",
       )}
     >
       {(revealed) => (
         <div
           className={cn(
-            "relative size-full transition-transform duration-500 transform-3d",
+            "absolute inset-0 transition-transform duration-500 transform-3d",
             "ease-in-out",
             revealed && "transform-[rotateY(180deg)]",
           )}
         >
           {/* Back */}
-          <div className="border-ink-700 bg-ink-900 absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl border backface-hidden">
+          <div
+            className={cn(
+              "border-ink-600 bg-ink-900 absolute inset-0 flex items-center justify-center border backface-hidden",
+              compact ? "gap-3.5 rounded-sm" : "flex-col gap-9 rounded-xl",
+            )}
+          >
+            {compact ? null : (
+              <span
+                className="border-brass-600/60 pointer-events-none absolute inset-3 rounded-md border"
+                aria-hidden
+              />
+            )}
             <Filigree compact={compact} />
-            <p className="text-bone-500 text-xs tracking-widest uppercase">
+            <p
+              className={cn(
+                "text-bone-50 font-medium",
+                compact ? "text-[15px]" : "text-lg",
+              )}
+            >
               {t.card.holdToReveal}
             </p>
           </div>
@@ -80,41 +97,88 @@ export function RoleFace({
   const meta = roleMeta(role);
   const t = useT();
 
+  // Between the role colour and its ink: bright enough to carry a silhouette,
+  // still unmistakably the role's own colour.
+  const emblem = `color-mix(in oklab, ${meta.color} 60%, ${meta.ink})`;
+  const surface = {
+    borderColor: meta.color,
+    background: `radial-gradient(ellipse 90% 56% at 50% 36%, color-mix(in oklab, ${meta.color} 42%, var(--color-ink-900)), color-mix(in oklab, ${meta.color} 9%, var(--color-ink-900)) 78%)`,
+  };
+
+  if (compact) {
+    return (
+      <div
+        className={cn(
+          "flex items-center justify-center gap-3.5 rounded-sm border",
+          className,
+        )}
+        style={surface}
+      >
+        <RoleEmblem role={role} className="size-9" style={{ color: emblem }} />
+        <h2 className="font-display text-bone-50 text-2xl font-medium tracking-[0.05em] uppercase">
+          {t.roles[role].label}
+        </h2>
+      </div>
+    );
+  }
+
+  // Everyone on your side but you is not something the card can work out — it
+  // is given the whole team, as it always was.
+  const team =
+    role === "mafia" && mafiaTeam && mafiaTeam.length > 1 ? mafiaTeam : null;
+
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-2xl border p-5 text-center",
+        "@container flex flex-col items-center justify-center gap-6 overflow-hidden rounded-xl border-2 px-5 py-14 text-center",
         className,
       )}
-      style={{
-        borderColor: meta.color,
-        background: `radial-gradient(ellipse at 50% 0%, color-mix(in oklab, ${meta.color} 22%, transparent), var(--color-ink-900) 70%)`,
-      }}
+      style={surface}
     >
+      {/* Playing-card indices. */}
       <RoleEmblem
         role={role}
-        className={compact ? "size-8" : "size-20"}
-        style={{ color: meta.color }}
+        className="absolute inset-s-4 top-3.5 size-10"
+        style={{ color: emblem }}
+      />
+      <RoleEmblem
+        role={role}
+        className="absolute inset-e-4 bottom-3.5 size-10 rotate-180"
+        style={{ color: emblem }}
       />
 
-      <h2
-        className={cn(
-          "font-display tracking-widest uppercase",
-          compact ? "text-lg" : "text-3xl",
-        )}
-        style={{ color: meta.color }}
-      >
-        {t.roles[role].label}
-      </h2>
+      <RoleEmblem
+        role={role}
+        className="size-[min(60cqw,13rem)]"
+        style={{ color: emblem }}
+      />
 
-      {!compact && role === "mafia" && mafiaTeam && mafiaTeam.length > 1 ? (
-        <div className="mt-1">
-          <p className="text-bone-500 text-xs tracking-widest uppercase">
-            {t.card.withYou}
-          </p>
-          <p className="text-bone-50 text-sm">
-            {mafiaTeam.map((m) => m.nickname).join(t.card.teamSeparator)}
-          </p>
+      <div className="space-y-2">
+        <h2 className="font-display text-bone-50 text-[min(4.75rem,20cqw)] leading-none font-semibold tracking-[0.04em] uppercase">
+          {t.roles[role].label}
+        </h2>
+        <p className="text-bone-50/85 text-base">{t.roles[role].nightPrompt}</p>
+      </div>
+
+      {team ? (
+        <div className="space-y-2">
+          <p className="text-bone-300 text-sm">{t.card.withYou}</p>
+          <ul className="flex flex-wrap justify-center gap-2">
+            {team.map((m) => (
+              <li key={m.player_id} className="flex w-16 flex-col">
+                <span className="flex h-16 overflow-hidden rounded-sm">
+                  <PortraitPlate
+                    avatarId={m.avatar_id}
+                    nickname={m.nickname}
+                    sizes="64px"
+                  />
+                </span>
+                <span className="font-display text-bone-50 truncate text-base leading-normal tracking-[0.03em] uppercase">
+                  {m.nickname}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
     </div>
@@ -126,7 +190,7 @@ function Filigree({ compact }: { compact: boolean }) {
   return (
     <svg
       viewBox="0 0 64 64"
-      className={cn("text-brass-600", compact ? "size-8" : "size-24")}
+      className={cn("text-brass-600", compact ? "size-9" : "size-52")}
       aria-hidden
     >
       <circle

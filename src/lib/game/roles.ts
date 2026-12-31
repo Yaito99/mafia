@@ -20,6 +20,8 @@ export interface RoleMeta {
   team: Team;
   /** CSS custom property. Only legal on the role card and the endgame reveal. */
   color: string;
+  /** `color`, light enough for small text on ink. Same rule. */
+  ink: string;
   /** The action this role writes at night. */
   action: NightActionType;
 }
@@ -29,24 +31,28 @@ export const ROLES: Record<PlayerRole, RoleMeta> = {
     role: "mafia",
     team: "mafia",
     color: "var(--color-role-mafia)",
+    ink: "var(--color-role-mafia-ink)",
     action: "kill",
   },
   officer: {
     role: "officer",
     team: "town",
     color: "var(--color-role-officer)",
+    ink: "var(--color-role-officer-ink)",
     action: "investigate",
   },
   doctor: {
     role: "doctor",
     team: "town",
     color: "var(--color-role-doctor)",
+    ink: "var(--color-role-doctor-ink)",
     action: "protect",
   },
   villager: {
     role: "villager",
     team: "town",
     color: "var(--color-role-villager)",
+    ink: "var(--color-role-villager-ink)",
     action: "suspect",
   },
 };

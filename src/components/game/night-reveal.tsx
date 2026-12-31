@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { PlayerAvatar } from "@/components/shared/player-avatar";
+import { PlateName } from "@/components/shared/player-tile";
+import { PortraitPlate } from "@/components/shared/portrait-plate";
 import {
   gridScale,
   PlayerGrid,
@@ -436,11 +437,11 @@ function RevealCard({
         scale: { duration: 0.1 },
       }}
       className={cn(
-        "bg-ink-900 border-ink-700 relative flex flex-col items-center justify-center overflow-hidden rounded-xl border",
+        "bg-ink-900 border-ink-700 relative flex flex-col overflow-hidden border text-start",
         big
-          ? "w-58 gap-4 rounded-2xl p-6"
-          : cn("h-full gap-1.5 p-2", scale.cell),
-        highlighted && "border-brass-500 bg-brass-500/10",
+          ? "h-80 w-64 rounded-xl"
+          : cn("h-full rounded-sm", scale.cell),
+        highlighted && "lamp border-brass-500",
         cut && !revived && "border-blood",
         revived && "night-revive-frame",
         broken && "overflow-visible",
@@ -448,32 +449,35 @@ function RevealCard({
         className,
       )}
     >
+      {/* `layout` on both halves so Framer undoes the card's own scaling on
+          them: a grid cell and the centred card are different shapes, and
+          without it the face would be squashed all the way to the middle. */}
       <motion.div
         layout
-        className={cn(big ? "size-32" : scale.avatar, apart && "opacity-0")}
+        className={cn("flex min-h-0 w-full flex-1", apart && "opacity-0")}
       >
-        <PlayerAvatar
+        <PortraitPlate
           avatarId={player.avatar_id}
           nickname={player.nickname}
           dead={dead}
-          className="size-full"
-          // The tile grows to w-58/size-32 when it is the one being revealed.
-          sizes={big ? "128px" : scale.avatarSizes}
-          quality={big ? 90 : scale.avatarQuality}
+          sizes={big ? "264px" : scale.portraitSizes}
+          quality={big ? 90 : scale.portraitQuality}
         />
       </motion.div>
 
-      <motion.span
+      <motion.div
         layout
         className={cn(
-          "w-full truncate text-center leading-tight transition-colors duration-500",
-          big ? "text-lg" : scale.nickname,
-          dead ? "text-dead line-through" : "text-bone-50",
+          "bg-ink-950 w-full shrink-0",
+          // Rounded itself: a card that has been in pieces no longer clips.
+          big ? "rounded-b-xl px-4 py-2" : "px-2 py-1",
           apart && "opacity-0",
         )}
       >
-        {player.nickname}
-      </motion.span>
+        <PlateName dead={dead} className={big ? "text-3xl" : scale.nickname}>
+          {player.nickname}
+        </PlateName>
+      </motion.div>
 
       {broken ? (
         <>
@@ -525,24 +529,18 @@ function RevealCard({
  */
 function ShardFace({ player, dead }: { player: Player; dead: boolean }) {
   return (
-    <span className="bg-ink-900 border-blood absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-2xl border p-6">
-      <span className="block size-32">
-        <PlayerAvatar
-          avatarId={player.avatar_id}
-          nickname={player.nickname}
-          dead={dead}
-          className="size-full"
-          sizes="128px"
-          quality={90}
-        />
-      </span>
-      <span
-        className={cn(
-          "w-full truncate text-center text-lg leading-tight",
-          dead ? "text-dead line-through" : "text-bone-50",
-        )}
-      >
-        {player.nickname}
+    <span className="bg-ink-900 border-blood absolute inset-0 flex flex-col overflow-hidden rounded-xl border">
+      <PortraitPlate
+        avatarId={player.avatar_id}
+        nickname={player.nickname}
+        dead={dead}
+        sizes="264px"
+        quality={90}
+      />
+      <span className="bg-ink-950 block w-full shrink-0 px-4 py-2">
+        <PlateName dead={dead} className="text-3xl">
+          {player.nickname}
+        </PlateName>
       </span>
     </span>
   );

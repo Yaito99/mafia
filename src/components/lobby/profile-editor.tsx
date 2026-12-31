@@ -110,7 +110,7 @@ function ProfileForm({
             id="edit-nickname"
             value={nickname}
             onChange={(e) => setNickname(e.target.value.slice(0, 20))}
-            className="h-13 text-base"
+            className="h-14 rounded-sm px-4 text-base"
             autoComplete="off"
           />
         </div>
@@ -176,7 +176,7 @@ function ProfileForm({
       <DrawerFooter>
         <Button
           size="lg"
-          className="h-13 w-full text-base"
+          className="h-14 w-full rounded-sm text-[17px]"
           disabled={busy || nickname.trim().length === 0}
           onClick={save}
         >

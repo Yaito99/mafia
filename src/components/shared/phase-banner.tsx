@@ -39,14 +39,14 @@ export function PhaseBanner({
   return (
     <header className={cn("space-y-2", className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <h1 className="font-display text-bone-50 text-2xl tracking-[0.12em] uppercase">
+        <h1 className="font-display text-bone-50 text-3xl leading-tight font-medium tracking-[0.04em] uppercase">
           {t.phases[phase](day)}
         </h1>
 
         {remaining !== null && (
           <span
             className={cn(
-              "font-display tabular flex items-center gap-1.5 text-2xl leading-none transition-colors",
+              "font-display tabular flex items-center gap-1.5 text-3xl leading-none font-medium transition-colors",
               urgent
                 ? "text-destructive"
                 : paused
@@ -66,7 +66,7 @@ export function PhaseBanner({
       </div>
 
       {remaining !== null && (
-        <div className="bg-ink-800 h-px w-full overflow-hidden">
+        <div className="bg-ink-700 h-0.5 w-full overflow-hidden">
           <div
             className={cn(
               // The rule drains from the inline-start edge, so in Arabic it has

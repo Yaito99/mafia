@@ -1108,7 +1108,7 @@ export const SCENES: Scene[] = [
           <PlayerTile
             player={PLAYERS[5]}
             marker={
-              <span className="bg-brass-500 text-ink-950 font-display ring-ink-950 flex size-5 items-center justify-center rounded-full text-xs ring-2">
+              <span className="bg-brass-500 text-primary-foreground font-display flex h-9 min-w-8 items-center justify-center rounded-ee-sm px-2 text-xl font-semibold">
                 3
               </span>
             }

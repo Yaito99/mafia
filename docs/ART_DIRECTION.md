@@ -10,6 +10,16 @@ Why it fits: the game is about hidden information, so the UI should feel like it
 withholding something. Dark surfaces, light that falls off fast, text that emerges from
 shadow rather than sitting on a panel.
 
+**Portraits under one lamp.** The twenty portraits are the picture on every screen, so
+they are never shrunk into circles beside a label. A player is a card: the portrait, cropped
+at the shoulders, with the nickname set under it in the display face like a caption on a
+wanted poster. Light is state. A player who is ready, voted for, or chosen has the lamp on
+them (`.lamp`); one who is not ready sits in the dark. Every lit state also has a tick, a
+count, or a word, because light alone does not survive a dim phone.
+
+The lamp only ever shows what the whole table may know, or what is identical on every role's
+screen. It never carries anything about a role. `src/components/shared/portrait-plate.tsx`.
+
 ### Palette
 
 Built as Tailwind 4 `@theme` tokens in `globals.css`. Compatible with shadcn/ui's dark
@@ -28,7 +38,7 @@ theme variables.
   /* Text */
   --color-bone-50: #fafaf9; /* primary text */
   --color-bone-300: #a1a1aa; /* muted text */
-  --color-bone-500: #71717a; /* dim / placeholder */
+  --color-bone-500: #8a8a93; /* small print / placeholder, 5.8:1 on ink-950 */
 
   /* Brand accent — brass gaslight. The only warm colour in the chrome. */
   --color-brass-400: #e3be78;
@@ -40,6 +50,12 @@ theme variables.
   --color-role-officer: #3f6fa8; /* cold steel blue */
   --color-role-doctor: #2f7d63; /* oxidised copper green */
   --color-role-villager: #6b6b74; /* warm grey, deliberately plain */
+
+  /* The same four for small text on ink, where the ones above are too dark to read */
+  --color-role-mafia-ink: #e07a7a;
+  --color-role-officer-ink: #8db4e2;
+  --color-role-doctor-ink: #6cc0a1;
+  --color-role-villager-ink: #a1a1aa;
 
   /* State */
   --color-danger: #dc2626; /* elimination, destructive actions */
@@ -63,7 +79,7 @@ co-located players can see each other's screens from across the table. See
 
 Loaded via `next/font/google`, self-hosted automatically.
 
-Room codes: Oswald, uppercase, `letter-spacing: 0.25em`, brass, large. The code is the
+Room codes: Oswald, uppercase, `letter-spacing: 0.12em`, brass, very large. The code is the
 single most-read string in the app — it gets read aloud across a table.
 
 ### Arabic
@@ -82,7 +98,7 @@ foot of `globals.css`:
 
 Two strings keep their Latin treatment in both languages, marked with the `.latin`
 utility: the room code and the field it is typed into. The code alphabet is `A–Z` and
-`2–9` whatever the interface language is, so it stays left-to-right, keeps its 0.25em
+`2–9` whatever the interface language is, so it stays left-to-right, keeps its wide
 tracking, and stays the string that gets read aloud. Countdowns (`.tabular`) keep their
 Western digits and tabular figures for the same reason — and because Arabic-Indic digits
 would break `tabular-nums` and make the timer jitter.
@@ -214,8 +230,8 @@ other people. Desktop gets a centred max-width column and is otherwise an aftert
 - Respect `env(safe-area-inset-bottom)` so primary buttons clear the home indicator.
 - Primary actions live in the **bottom third**, within thumb reach. Confirm buttons are
   full-width and at least 52px tall.
-- Player grid is 3 columns on phones. Tile = 64px avatar + nickname, 88px tap target.
-  Never horizontally scrolling.
+- Player grid is 3 columns on phones. Tile = portrait card with the nickname beneath,
+  104px tall at the very least. Never horizontally scrolling.
 - Body text minimum 16px, otherwise iOS zooms the viewport on input focus.
 
 **Touch**
@@ -246,7 +262,8 @@ other people. Desktop gets a centred max-width column and is otherwise an aftert
 
 ### Screen 1 — Entry (`/`)
 
-Black field, vignette, wordmark in Oswald. Two actions only: **Create Room** (brass,
+Three portraits under the lamp, the middle one lit and the outer two in shadow, with the
+wordmark in Oswald across their chests. Two actions only: **Create Room** (brass,
 filled) and **Join Room** (ghost, bordered). Join expands inline into a 6-character code
 input — one box per character, auto-advancing, uppercase, monospaced-feel.
 No ambiguous glyphs: the alphabet excludes `O`, `0`, `I`, `1`.
@@ -261,10 +278,10 @@ the create button and say why. See `GAME_DESIGN.md` §3.1.
 ### Screen 2 — Lobby (`/room/[code]`)
 
 The room code is the hero element, large and brass, tappable to copy. Below it, the
-player grid: avatar, nickname, a ready pip. Tapping your own tile opens profile editing —
+player grid: portrait, nickname, a ready tick, and the lamp on everyone who is ready. Tapping your own tile opens profile editing —
 nickname field plus the 20-avatar picker in a 4×5 grid, taken avatars dimmed and locked.
-Host sees a start button that stays disabled until every player is ready and the count
-is legal.
+There is one primary button and it is always your next step: ready up, then, for the host,
+start, which stays disabled until every player is ready and the count is legal.
 
 ### Screen 3 — Role reveal
 
@@ -284,4 +301,4 @@ No submission counter anywhere on screen.
 
 Same grid, lit warmer. The night's outcome appears as a log entry at the top. During
 discussion the grid is inert. During voting, tiles become vote targets and accumulate
-visible vote pips, since daytime votes are public.
+a visible count and the names of their voters, since daytime votes are public.

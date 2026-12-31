@@ -35,7 +35,8 @@
   /* Text */
   --color-bone-50: #fafaf9;
   --color-bone-300: #a1a1aa;
-  --color-bone-500: #71717a;
+  /* Small print. 5.8:1 on ink-950; the zinc-500 it replaced was 4.1:1. */
+  --color-bone-500: #8a8a93;
 
   /* Brass gaslight — the only warm colour in the chrome */
   --color-brass-400: #e3be78;
@@ -50,6 +51,13 @@
   --color-role-officer: #3f6fa8;
   --color-role-doctor: #2f7d63;
   --color-role-villager: #6b6b74;
+
+  /* The same four, light enough to read as small text on ink. Same rule:
+     role card and endgame only. */
+  --color-role-mafia-ink: #e07a7a;
+  --color-role-officer-ink: #8db4e2;
+  --color-role-doctor-ink: #6cc0a1;
+  --color-role-villager-ink: #a1a1aa;
 
   --color-dead: #52525b;
 
@@ -175,6 +183,16 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     touch-action: manipulation;
+  }
+
+  /* The hanging bulb, behind a portrait. Brass only, and only ever for state
+     that says nothing about a role: ready, chosen, voted for. */
+  .lamp {
+    background-image: radial-gradient(
+      ellipse 90% 75% at 50% 45%,
+      color-mix(in oklab, var(--color-brass-500) 30%, var(--color-ink-900)),
+      var(--color-ink-900) 95%
+    );
   }
 
   /* Dead players are present but inert. The transition is what makes the

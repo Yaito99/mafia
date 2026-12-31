@@ -70,7 +70,7 @@ export function RoomSettings({
             size="lg"
             disabled={Boolean(problem) || busy}
             onClick={() => onCreate(config)}
-            className="h-13 w-full text-base"
+            className="h-14 w-full rounded-sm text-[17px]"
           >
             {busy ? <Loader2 className="animate-spin" /> : null}
             {t.entry.create}

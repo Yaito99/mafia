@@ -207,7 +207,7 @@ function DeathCurtain({
           <Button
             variant="outline"
             size="lg"
-            className="h-13 w-full max-w-70 text-base"
+            className="h-14 w-full max-w-70 rounded-sm text-[17px]"
             onClick={onDismiss}
           >
             {t.death.watch}

@@ -153,13 +153,13 @@ export function VerdictFace({
     <span
       aria-hidden
       className={cn(
-        "verdict-face absolute inset-0 flex items-center justify-center rounded-xl border px-1",
+        "verdict-face absolute inset-0 flex items-center justify-center rounded-sm border px-1",
         verdict.isMafia ? "verdict-mafia" : "verdict-clear",
       )}
     >
       {/* Condensed display face, because the cell is a third of a phone wide
           and "Innocent" has to fit on one line at a glance-able size. */}
-      <span className="font-display text-center text-sm leading-none tracking-[0.18em] uppercase">
+      <span className="font-display text-center text-xl leading-none font-medium tracking-[0.06em] uppercase">
         {verdict.isMafia ? t.verdict.mafia : t.verdict.innocent}
       </span>
     </span>

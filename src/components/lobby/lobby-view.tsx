@@ -1,17 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Loader2, Pencil, Settings2 } from "lucide-react";
+import { Check, Copy, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { PlayerTile } from "@/components/shared/player-tile";
 import { meFirst } from "@/components/shared/player-grid";
 import { ProfileEditor } from "@/components/lobby/profile-editor";
 import { LobbySettings } from "@/components/lobby/lobby-settings";
 import type { RoomConfig } from "@/lib/game/config";
 import { useErrorText, useT } from "@/lib/i18n/provider";
-import { cn } from "@/lib/utils";
 import type { Player, Room } from "@/types/database";
 
 export interface LobbyActions {
@@ -80,40 +78,38 @@ export function LobbyView({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <button
         type="button"
         onClick={copyCode}
         className="hold-target group flex flex-col items-center gap-1"
         aria-label={t.lobby.copyCode}
       >
-        <span className="text-bone-500 text-xs tracking-widest uppercase">
+        <span className="text-bone-300 text-sm font-medium">
           {t.lobby.roomCode}
         </span>
         {/* `latin` keeps the code left-to-right and keeps its wide tracking in
             Arabic — it is A–Z and 2–9 whatever the interface language is, and
             this is the string the table reads aloud. */}
-        <span className="font-display text-brass-500 latin flex items-center gap-3 text-5xl leading-none tracking-[0.25em]">
+        <span className="font-display text-brass-500 latin flex h-20 items-center gap-3 text-[min(4.25rem,17vw)] leading-none font-medium tracking-[0.12em]">
           {room.code}
           {copied ? (
-            <Check className="text-brass-600 size-5" />
+            <Check className="text-brass-500 size-5.5" />
           ) : (
-            <Copy className="text-ink-600 size-5" />
+            <Copy className="text-bone-300 size-5.5" />
           )}
         </span>
       </button>
 
-      <p className="text-bone-500 mt-4 text-center text-sm">
+      <p className="text-bone-300 text-center text-sm">
         {t.config.describe(room.config)}
       </p>
 
-      <Separator className="my-5" />
-
-      <div className="flex items-center justify-between">
-        <p className="text-bone-300 text-xs tracking-widest uppercase">
+      <div className="mt-7 flex items-baseline justify-between text-sm">
+        <p className="text-bone-50 font-semibold">
           {t.lobby.playerCount(players.length, room.config.total_players)}
         </p>
-        <p className="text-bone-500 text-xs">
+        <p className="text-bone-300">
           {t.lobby.readyCount(readyCount)}
         </p>
       </div>
@@ -124,18 +120,31 @@ export function LobbyView({
             key={p.id}
             player={p}
             onSelect={p.id === me.id ? () => setProfileOpen(true) : undefined}
-            caption={p.is_host ? t.common.host : undefined}
+            // The lamp comes on over each player as they ready up, so the
+            // host reads the table by who is still sitting in the dark. The
+            // tick says the same thing to anyone who cannot see the light.
+            light={p.is_ready ? "lit" : "dim"}
             marker={
-              p.is_ready ? (
-                <span className="bg-brass-500 ring-ink-950 flex size-5 items-center justify-center rounded-full ring-2">
-                  <Check className="text-ink-950 size-3" strokeWidth={3} />
-                </span>
-              ) : p.id === me.id ? (
-                <span className="bg-ink-800 ring-ink-950 flex size-5 items-center justify-center rounded-full ring-2">
-                  <Pencil className="text-bone-300 size-2.5" />
+              p.is_host ? (
+                <span className="bg-ink-950/85 text-bone-50 rounded-ee-sm px-2 py-1 text-xs font-medium">
+                  {t.common.host}
                 </span>
               ) : undefined
             }
+            trailing={
+              <>
+                {p.id === me.id ? (
+                  <Pencil className="text-bone-50 size-3.5 shrink-0" />
+                ) : null}
+                {p.is_ready ? (
+                  <Check
+                    className="text-brass-500 size-4 shrink-0"
+                    strokeWidth={3}
+                  />
+                ) : null}
+              </>
+            }
+            className={p.id === me.id ? "border-bone-300" : undefined}
           />
         ))}
 
@@ -144,7 +153,7 @@ export function LobbyView({
           (_, i) => (
             <div
               key={`empty-${i}`}
-              className="border-ink-800 text-ink-600 flex min-h-22 items-center justify-center rounded-xl border border-dashed text-xs"
+              className="border-ink-600 text-bone-500 flex min-h-35 items-center justify-center rounded-sm border border-dashed text-sm"
             >
               {t.lobby.emptySeat}
             </div>
@@ -154,58 +163,79 @@ export function LobbyView({
 
       <div className="flex-1" />
 
-      <div className="mt-6 space-y-3">
-        <Button
-          size="lg"
-          variant={me.is_ready ? "outline" : "default"}
-          className="h-13 w-full text-base"
-          disabled={busy}
-          onClick={() => run(actions.toggleReady)}
-        >
-          {me.is_ready ? t.lobby.notReady : t.lobby.ready}
-        </Button>
-
-        {isHost ? (
-          <>
-            <Button
-              size="lg"
-              className={cn("h-13 w-full text-base", !canStart && "opacity-40")}
-              disabled={!canStart || busy}
-              onClick={() => run(actions.start)}
-            >
-              {busy ? <Loader2 className="animate-spin" /> : null}
-              {t.lobby.start}
-            </Button>
-
-            {!canStart ? (
-              <p className="text-bone-500 text-center text-xs">
-                {!seatsFilled
-                  ? t.lobby.waitingForSeats(
-                      room.config.total_players - players.length,
-                    )
-                  : t.lobby.waitingForReady(players.length - readyCount)}
-              </p>
-            ) : null}
-
-            <Button
-              variant="ghost"
-              className="h-11 w-full"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings2 />
-              {t.lobby.settings}
-            </Button>
-          </>
+      <div className="mt-6 space-y-2">
+        {isHost && !canStart ? (
+          <p className="text-bone-300 pb-1 text-center text-sm">
+            {!seatsFilled
+              ? t.lobby.waitingForSeats(
+                  room.config.total_players - players.length,
+                )
+              : t.lobby.waitingForReady(players.length - readyCount)}
+          </p>
         ) : null}
 
-        <Button
-          variant="ghost"
-          className="text-bone-500 h-11 w-full"
-          disabled={busy}
-          onClick={() => run(actions.leave)}
-        >
-          {t.lobby.leave}
-        </Button>
+        {/* One primary button, and it is always the next thing you have to do:
+            ready up, then — if the table is yours — start. */}
+        {!me.is_ready ? (
+          <Button
+            size="lg"
+            className="h-14 w-full rounded-sm text-[17px]"
+            disabled={busy}
+            onClick={() => run(actions.toggleReady)}
+          >
+            {t.lobby.ready}
+          </Button>
+        ) : isHost ? (
+          <Button
+            size="lg"
+            className="h-14 w-full rounded-sm text-[17px]"
+            disabled={!canStart || busy}
+            onClick={() => run(actions.start)}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : null}
+            {t.lobby.start}
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            variant="outline"
+            className="h-14 w-full rounded-sm text-[17px]"
+            disabled={busy}
+            onClick={() => run(actions.toggleReady)}
+          >
+            {t.lobby.notReady}
+          </Button>
+        )}
+
+        <div className="flex flex-wrap justify-center gap-x-1">
+          {isHost && me.is_ready ? (
+            <Button
+              variant="ghost"
+              className="h-11 flex-1"
+              disabled={busy}
+              onClick={() => run(actions.toggleReady)}
+            >
+              {t.lobby.notReady}
+            </Button>
+          ) : null}
+          {isHost ? (
+            <Button
+              variant="ghost"
+              className="h-11 flex-1"
+              onClick={() => setSettingsOpen(true)}
+            >
+              {t.lobby.settings}
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            className="text-bone-300 h-11 flex-1"
+            disabled={busy}
+            onClick={() => run(actions.leave)}
+          >
+            {t.lobby.leave}
+          </Button>
+        </div>
       </div>
 
       <ProfileEditor

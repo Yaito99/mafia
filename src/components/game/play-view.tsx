@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Separator } from "@/components/ui/separator";
 import { PhaseBanner } from "@/components/shared/phase-banner";
 import { PlayerTile } from "@/components/shared/player-tile";
 import { gridScale, meFirst, PlayerGrid } from "@/components/shared/player-grid";
@@ -69,9 +68,14 @@ export interface PlayViewProps {
  * Shared by the live screen and the paused one, which is its own screen rather
  * than a scrim over this one — see the early return below. Handed to DeathFrame
  * rather than applied here, because <main> is greyed for good once you are out.
+ *
+ * The foot of the column is kept clear for the host's pause button on EVERY
+ * phone, not just the host's. The cards run to the bottom of the column now, so
+ * without it the button sits on their names; and padding only the host's would
+ * give them smaller cards than the rest of the table all game.
  */
 const SHELL =
-  "mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]";
+  "mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-[calc(max(1.25rem,env(safe-area-inset-bottom))+2.75rem)]";
 
 /**
  * Every in-game phase, as a function of state alone — role_reveal through
@@ -164,8 +168,6 @@ export function PlayView({
           paused
         />
 
-        <Separator className="my-4" />
-
         <PauseOverlay
           hostName={hostName}
           isHost={isHost}
@@ -184,10 +186,9 @@ export function PlayView({
       me={me}
       logs={logs}
       className={SHELL}
-      // Pinned to the screen, not laid out at the foot of the column: the
-      // phase content below sizes itself against the leftover height, and the
-      // host must not be looking at a shorter grid than the table all game for
-      // the sake of a control pressed once. See pause-overlay.tsx.
+      // Pinned to the screen, not laid out at the foot of the column, so a
+      // full table that scrolls cannot carry it below the fold. SHELL keeps
+      // its strip clear on everyone's phone. See pause-overlay.tsx.
       footer={
         isHost ? <PauseButton onPause={() => actions.setPaused(true)} /> : null
       }
@@ -212,14 +213,12 @@ export function PlayView({
         </div>
       ) : null}
 
-      <Separator className="my-4" />
-
       {/* A flex column, not a plain block: the night and morning screens hand
           their player cards the leftover height, so the grid is as tall as the
           phone allows instead of a strip under the banner. Min-height stays
           auto throughout, so a full table on a short screen scrolls the page
           rather than crushing the cards. */}
-      <div className="flex flex-1 flex-col">
+      <div className="mt-5 flex flex-1 flex-col">
         {room.phase === "role_reveal" && (
           <RoleCard role={role} mafiaTeam={mafiaTeam} />
         )}

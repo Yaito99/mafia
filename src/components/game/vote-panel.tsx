@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { gridScale, PlayerGrid } from "@/components/shared/player-grid";
 import { PlayerTile } from "@/components/shared/player-tile";
 import { useErrorText, useT } from "@/lib/i18n/provider";
 import type { Player, Vote } from "@/types/database";
@@ -59,46 +60,55 @@ export function VotePanel({
     }
   }
 
+  const scale = gridScale(living.length);
+  // Two lines of voters while there is room for them; on a full table the
+  // portraits need the height more.
+  const tall = !secretBallot && living.length <= 9;
+
+  /** Everything about a tile that is public: who is in the frame, and by whom. */
+  function ballot(p: Player) {
+    const voters = tally.get(p.id) ?? [];
+    return {
+      player: p,
+      scale,
+      light: voters.length > 0 ? ("lit" as const) : ("plain" as const),
+      marker: <VoteCount count={voters.length} />,
+      caption: secretBallot ? undefined : voters.join(", "),
+      tallCaption: tall,
+    };
+  }
+
   if (!me.is_alive) {
     return (
-      <div className="space-y-4">
-        <p className="text-bone-500 text-sm">{t.play.youAreOut}</p>
-        <div className="grid grid-cols-3 gap-2">
+      <div className="flex flex-1 flex-col gap-4">
+        <p className="text-bone-300 text-base">{t.play.youAreOut}</p>
+        <PlayerGrid>
           {living.map((p) => (
-            <PlayerTile
-              key={p.id}
-              player={p}
-              marker={<VoteCount count={tally.get(p.id)?.length ?? 0} />}
-              caption={
-                secretBallot ? undefined : tally.get(p.id)?.join(", ")
-              }
-            />
+            <PlayerTile key={p.id} {...ballot(p)} />
           ))}
-        </div>
+        </PlayerGrid>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
+    <div className="flex flex-1 flex-col gap-4">
+      <PlayerGrid>
         {living.map((p) => (
           <PlayerTile
             key={p.id}
-            player={p}
+            {...ballot(p)}
             selected={myVote?.target_player_id === p.id}
             onSelect={() => vote(p.id)}
             disabled={busy}
-            marker={<VoteCount count={tally.get(p.id)?.length ?? 0} />}
-            caption={secretBallot ? undefined : tally.get(p.id)?.join(", ")}
           />
         ))}
-      </div>
+      </PlayerGrid>
 
       <Button
         variant={myVote && myVote.target_player_id === null ? "default" : "outline"}
         size="lg"
-        className="h-13 w-full text-base"
+        className="h-14 w-full rounded-sm text-[17px]"
         disabled={busy}
         onClick={() => vote(null)}
       >
@@ -112,7 +122,7 @@ export function VotePanel({
 function VoteCount({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <span className="bg-brass-500 text-ink-950 ring-ink-950 font-display tabular flex size-5 items-center justify-center rounded-full text-xs ring-2">
+    <span className="bg-brass-500 text-primary-foreground font-display tabular flex h-9 min-w-8 items-center justify-center rounded-ee-sm px-2 text-xl leading-none font-semibold">
       {count}
     </span>
   );

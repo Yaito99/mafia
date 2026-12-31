@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * out has to be the word "العربية" or "English" itself, sitting in the open.
  * Each option is written in its own language for the same reason.
  *
- * Deliberately quiet chrome — ink and bone, brass only on the active segment —
+ * Deliberately quiet chrome — ink and bone, brass only under the active one —
  * so it reads as a setting rather than as part of the game.
  */
 export function LanguageToggle({ className }: { className?: string }) {
@@ -24,7 +24,7 @@ export function LanguageToggle({ className }: { className?: string }) {
       role="group"
       aria-label={t.language.aria}
       className={cn(
-        "border-ink-700 bg-ink-900 inline-flex items-center gap-0.5 rounded-lg border p-0.5",
+        "inline-flex items-center gap-1",
         className,
       )}
     >
@@ -40,10 +40,10 @@ export function LanguageToggle({ className }: { className?: string }) {
             aria-pressed={active}
             onClick={() => setLocale(option.code)}
             className={cn(
-              "rounded-md px-3 py-1.5 text-xs transition-colors",
+              "h-11 min-w-22 border-b-2 px-3 text-sm font-medium transition-colors",
               active
-                ? "bg-brass-500/12 text-brass-400"
-                : "text-bone-500 active:bg-ink-850",
+                ? "border-brass-500 text-bone-50"
+                : "text-bone-300 active:text-bone-50 border-transparent",
             )}
           >
             {option.label}

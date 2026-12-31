@@ -53,9 +53,6 @@ export function PlayerAvatar({
   quality?: number;
   dead?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
-  const initials = nickname.trim().slice(0, 2).toUpperCase() || "??";
-
   return (
     <span
       className={cn(
@@ -64,24 +61,55 @@ export function PlayerAvatar({
         className,
       )}
     >
-      {failed ? (
-        <span
-          className="text-bone-300 font-display flex size-full items-center justify-center text-base tracking-wide"
-          style={{ background: placeholderTint(avatarId) }}
-        >
-          {initials}
-        </span>
-      ) : (
-        <Image
-          src={avatarSrc(avatarId)}
-          alt=""
-          fill
-          sizes={sizes}
-          quality={quality}
-          className="object-cover"
-          onError={() => setFailed(true)}
-        />
+      <PortraitFallback
+        avatarId={avatarId}
+        nickname={nickname}
+        className="text-base"
+      >
+        {(onError) => (
+          <Image
+            src={avatarSrc(avatarId)}
+            alt=""
+            fill
+            sizes={sizes}
+            quality={quality}
+            className="object-cover"
+            onError={onError}
+          />
+        )}
+      </PortraitFallback>
+    </span>
+  );
+}
+
+/**
+ * The portrait, or initials on a tint once it has failed to load. Shared by the
+ * round avatar above and the portrait cards in portrait-plate.tsx, so a player
+ * without art looks like the same player in both.
+ */
+export function PortraitFallback({
+  avatarId,
+  nickname,
+  className,
+  children,
+}: {
+  avatarId: number;
+  nickname: string;
+  className?: string;
+  children: (onError: () => void) => React.ReactNode;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!failed) return children(() => setFailed(true));
+
+  return (
+    <span
+      className={cn(
+        "text-bone-300 font-display flex size-full items-center justify-center tracking-wide",
+        className,
       )}
+      style={{ background: placeholderTint(avatarId) }}
+    >
+      {nickname.trim().slice(0, 2).toUpperCase() || "??"}
     </span>
   );
 }
