@@ -119,7 +119,8 @@ src/lib/game/             pure logic: roles, config validation, phases
 src/lib/hooks/            room snapshot, phase clock, wake lock
 src/lib/mock/             deterministic fixtures
 supabase/migrations/      schema, functions, RLS, realtime, cron
-scripts/                  check:db, bots
+public/sounds/            stings and night music; swap any file by name
+scripts/                  check:db, bots, make-sounds
 ```
 
 ### Three invariants worth knowing before you edit

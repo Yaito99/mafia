@@ -112,23 +112,45 @@ export function PauseOverlay({
 }
 
 /**
- * The host's way in, pinned to the foot of the screen on every in-game phase.
- *
- * Deliberately the dimmest control on the phone. It is needed perhaps once a
- * game, it stops the world when it is pressed, and at night it shares the
- * screen with the one tap that actually matters — so it sits below everything,
- * reads as chrome, and never competes for the thumb.
+ * The strip at the foot of every in-game screen: the host's pause button, and
+ * everyone's sound switch.
  *
  * Fixed rather than the last row of the column: on a full table, where the
  * column does scroll, the one control that stops the world is the one that must
- * not be below the fold. The strip it sits in is reserved on every phone, not
- * only the host's (SHELL in play-view.tsx), so the host is never looking at
- * smaller cards than the rest of the table.
+ * not be below the fold. The strip it sits in is reserved on every phone
+ * (SHELL in play-view.tsx), so nobody's cards are smaller than anyone else's.
  *
  * Mount it OUTSIDE <main>: `.dead-view`'s filter makes <main> the containing
  * block for anything fixed inside it, so a dead host with a tall day column
  * would find this pinned to the bottom of the *column* rather than the screen.
  * Same reason the death curtain lives outside — see globals.css.
+ */
+export function PlayFooter({ children }: { children: React.ReactNode }) {
+  return (
+    // z-20 puts it over the column but under the morning reveal (z-30/z-40),
+    // the curtain (z-45) and the grain (z-50): it is chrome, and those are the
+    // screen. The column's own max-w-md and px-5 are repeated here so the
+    // controls line up with the content they used to sit under.
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center">
+      {/* The fade is what lets this float over a scrolling column instead of
+          colliding with it. Opaque up to the top of the button, then out —
+          content dissolves into the page rather than running into a bar.
+          Pointer events stay off everywhere but the buttons themselves, so a
+          card under the fade is still tappable while you can still see it. */}
+      <div className="from-ink-950 flex w-full max-w-md bg-linear-to-t from-65% to-transparent px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The host's way in, on every in-game phase. Goes inside PlayFooter.
+ *
+ * Deliberately the dimmest control on the phone. It is needed perhaps once a
+ * game, it stops the world when it is pressed, and at night it shares the
+ * screen with the one tap that actually matters — so it sits below everything,
+ * reads as chrome, and never competes for the thumb.
  *
  * Host-only, which does make the host's screen differ from the table's. That
  * costs nothing: who is host is public from the lobby onwards, so the button
@@ -154,27 +176,14 @@ export function PauseButton({ onPause }: { onPause: () => Promise<void> }) {
   }
 
   return (
-    // z-20 puts it over the column but under the morning reveal (z-30/z-40),
-    // the curtain (z-45) and the grain (z-50): it is chrome, and those are the
-    // screen. The column's own max-w-md and px-5 are repeated here so the
-    // button lines up with the content it used to sit under.
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center">
-      {/* The fade is what lets this float over a scrolling column instead of
-          colliding with it. Opaque up to the top of the button, then out —
-          content dissolves into the page rather than running into a bar.
-          Pointer events stay off everywhere but the button itself, so a card
-          under the fade is still tappable while you can still see it. */}
-      <div className="from-ink-950 w-full max-w-md bg-linear-to-t from-65% to-transparent px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <Button
-          variant="ghost"
-          className="text-bone-500 pointer-events-auto h-10 w-full"
-          disabled={busy}
-          onClick={pause}
-        >
-          {busy ? <Loader2 className="animate-spin" /> : <Pause />}
-          {t.pause.action}
-        </Button>
-      </div>
-    </div>
+    <Button
+      variant="ghost"
+      className="text-bone-500 pointer-events-auto h-10 flex-1"
+      disabled={busy}
+      onClick={pause}
+    >
+      {busy ? <Loader2 className="animate-spin" /> : <Pause />}
+      {t.pause.action}
+    </Button>
   );
 }

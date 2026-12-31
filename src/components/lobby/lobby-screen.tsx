@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { ScreenLoader } from "@/components/shared/screen-loader";
 import { LobbyView, type LobbyActions } from "@/components/lobby/lobby-view";
 import { useRoom } from "@/lib/hooks/use-room";
 import { supabase } from "@/lib/supabase/client";
-import { useT } from "@/lib/i18n/provider";
 import type { RoomConfig } from "@/lib/game/config";
 
 /**
@@ -20,8 +18,8 @@ export function LobbyScreen() {
   // runtime data, which blocks Next from prerendering the route shell.
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
-  const { room, players, me, loading } = useRoom(code);
-  const t = useT();
+  const { room, players, me, loading, reload } = useRoom(code);
+  const leaving = useRef(false);
 
   // The host pressing start moves everyone. Driven by the room row over
   // Realtime rather than by a response to a button, so a phone that was asleep
@@ -32,13 +30,14 @@ export function LobbyScreen() {
     }
   }, [room, room?.status, code, router]);
 
-  // Signed in but not seated — most likely a shared link or a cleared session.
+  // Not seated here: someone has opened an invite link. Send them to give a
+  // name, with the code already filled in. Not when you have just left, which
+  // looks the same from here.
   useEffect(() => {
-    if (!loading && !room) {
-      toast.error(t.lobby.notInRoom);
-      router.replace("/");
+    if (!loading && !room && !leaving.current) {
+      router.replace(`/?join=${encodeURIComponent(code)}`);
     }
-  }, [loading, room, router, t]);
+  }, [loading, room, router, code]);
 
   if (loading || !room || !me) return <ScreenLoader />;
 
@@ -55,7 +54,13 @@ export function LobbyScreen() {
     toggleReady: () => rpc("toggle_ready"),
     start: () => rpc("start_game"),
     leave: async () => {
-      await rpc("leave_room");
+      leaving.current = true;
+      try {
+        await rpc("leave_room");
+      } catch (e) {
+        leaving.current = false;
+        throw e;
+      }
       router.replace("/");
     },
     addBot: async (nickname: string) => {
@@ -64,6 +69,7 @@ export function LobbyScreen() {
         p_nickname: nickname,
       });
       if (error) throw error;
+      reload();
     },
     removeBot: async (playerId: string) => {
       const { error } = await supabase().rpc("remove_bot", {
@@ -71,6 +77,7 @@ export function LobbyScreen() {
         p_player_id: playerId,
       });
       if (error) throw error;
+      reload();
     },
     saveProfile: async (nickname: string, avatarId: number) => {
       const { error } = await supabase().rpc("set_profile", {

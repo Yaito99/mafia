@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Loader2, Pencil, Plus, X } from "lucide-react";
+import { Check, Copy, Link2, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PlayerTile } from "@/components/shared/player-tile";
@@ -9,6 +9,8 @@ import { meFirst } from "@/components/shared/player-grid";
 import { ProfileEditor } from "@/components/lobby/profile-editor";
 import { LobbySettings } from "@/components/lobby/lobby-settings";
 import type { RoomConfig } from "@/lib/game/config";
+import { copyText } from "@/lib/clipboard";
+import { useSoundUnlock } from "@/lib/sound";
 import { useErrorText, useT } from "@/lib/i18n/provider";
 import type { Player, Room } from "@/types/database";
 
@@ -43,7 +45,7 @@ export function LobbyView({
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const t = useT();
   const errorText = useErrorText();
 
@@ -53,6 +55,9 @@ export function LobbyView({
   const players = meFirst(seated, me.id);
 
   const isHost = me.id === room.host_player_id;
+  // From the lobby on, so the tap that starts the game is also the one that
+  // lets the first night be heard.
+  useSoundUnlock(isHost);
   const readyCount = players.filter((p) => p.is_ready).length;
   const seatsFilled = players.length === room.config.total_players;
   const everyoneReady = readyCount === players.length;
@@ -66,11 +71,17 @@ export function LobbyView({
     );
   }
 
-  async function copyCode() {
+  async function copy(what: "code" | "link") {
     try {
-      await navigator.clipboard.writeText(room.code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      // The link is this room's own address. Anyone not yet seated who opens it
+      // is sent to the entry screen with the code filled in (lobby-screen.tsx).
+      await copyText(
+        what === "code"
+          ? room.code
+          : `${window.location.origin}/room/${room.code}`,
+      );
+      setCopied(what);
+      window.setTimeout(() => setCopied(null), 1500);
     } catch {
       toast.error(t.lobby.copyFailed);
     }
@@ -88,10 +99,10 @@ export function LobbyView({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <button
         type="button"
-        onClick={copyCode}
+        onClick={() => copy("code")}
         className="hold-target group flex flex-col items-center gap-1"
         aria-label={t.lobby.copyCode}
       >
@@ -103,7 +114,7 @@ export function LobbyView({
             this is the string the table reads aloud. */}
         <span className="font-display text-brass-500 latin flex h-20 items-center gap-3 text-[min(4.25rem,17vw)] leading-none font-medium tracking-[0.12em]">
           {room.code}
-          {copied ? (
+          {copied === "code" ? (
             <Check className="text-brass-500 size-5.5" />
           ) : (
             <Copy className="text-bone-300 size-5.5" />
@@ -115,7 +126,18 @@ export function LobbyView({
         {t.config.describe(room.config)}
       </p>
 
-      <div className="mt-7 flex items-baseline justify-between text-sm">
+      <Button
+        variant="outline"
+        className="mt-3 h-11 w-full rounded-sm"
+        onClick={() => copy("link")}
+      >
+        {copied === "link" ? <Check className="text-brass-500" /> : <Link2 />}
+        <span aria-live="polite">
+          {copied === "link" ? t.lobby.linkCopied : t.lobby.copyLink}
+        </span>
+      </Button>
+
+      <div className="mt-4 flex items-baseline justify-between text-sm">
         <p className="text-bone-50 font-semibold">
           {t.lobby.playerCount(players.length, room.config.total_players)}
         </p>
@@ -205,7 +227,7 @@ export function LobbyView({
 
       <div className="flex-1" />
 
-      <div className="mt-6 space-y-2">
+      <div className="mt-4 space-y-2">
         {isHost && !canStart ? (
           <p className="text-bone-300 pb-1 text-center text-sm">
             {!seatsFilled

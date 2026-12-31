@@ -231,7 +231,11 @@ export function useRoom(code: string): RoomState {
         );
       }
 
-      ch.subscribe();
+      // Read once more when the channel is actually open. Anything that changed
+      // between the first read and this moment was announced to nobody.
+      ch.subscribe((status) => {
+        if (status === "SUBSCRIBED" && !cancelled) schedule();
+      });
       channel = ch;
     }
 
@@ -263,6 +267,15 @@ export function useRoom(code: string): RoomState {
       document.removeEventListener("visibilitychange", onResume);
       window.removeEventListener("online", onResume);
       if (channel) void supabase().removeChannel(channel);
+
+      // Forget the room. With cacheComponents, Next hides a screen you leave
+      // instead of unmounting it, and shows the same one, state and all, when
+      // you come back. The screens redirect on what they find here, so an old
+      // answer sends people away again: a guest who had just joined from an
+      // invite link was returned to the join screen by the "not in this room"
+      // from before they joined.
+      setSnap(null);
+      setLoading(true);
     };
   }, [code]);
 

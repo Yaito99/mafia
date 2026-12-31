@@ -10,7 +10,9 @@ import { NightPanel } from "@/components/game/night-panel";
 import { VotePanel } from "@/components/game/vote-panel";
 import { VoteCall } from "@/components/game/vote-call";
 import { NightReveal } from "@/components/game/night-reveal";
-import { PauseButton, PauseOverlay } from "@/components/game/pause-overlay";
+import { LynchReveal } from "@/components/game/lynch-reveal";
+import { PauseButton, PauseOverlay, PlayFooter } from "@/components/game/pause-overlay";
+import { SoundToggle } from "@/components/game/sound-toggle";
 import { DeathFrame } from "@/components/game/death-curtain";
 import {
   officerVerdict,
@@ -20,6 +22,7 @@ import {
   type OfficerVerdict,
 } from "@/components/game/officer-verdict";
 import { useT } from "@/lib/i18n/provider";
+import { useSoundUnlock } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import type { PlayerRole } from "@/lib/game/roles";
 import type {
@@ -69,8 +72,8 @@ export interface PlayViewProps {
  * than a scrim over this one — see the early return below. Handed to DeathFrame
  * rather than applied here, because <main> is greyed for good once you are out.
  *
- * The foot of the column is kept clear for the host's pause button on EVERY
- * phone, not just the host's. The cards run to the bottom of the column now, so
+ * The foot of the column is kept clear for the footer on EVERY phone, though
+ * only the host's has a pause button in it. The cards run to the bottom of the column now, so
  * without it the button sits on their names; and padding only the host's would
  * give them smaller cards than the rest of the table all game.
  */
@@ -126,6 +129,11 @@ export function PlayView({
         outcome: nightEntry?.body.died ? ("killed" as const) : ("saved" as const),
       }
     : null;
+  // Whoever today's vote put out. Null on a tie or a table that could not agree.
+  const lynchedId =
+    logs.find(
+      (l) => l.kind === "lynch_result" && l.day_number === room.day_number,
+    )?.body.died ?? null;
   const phaseTotal =
     room.phase === "night"
       ? room.config.timers.night
@@ -144,6 +152,7 @@ export function PlayView({
 
   const paused = room.paused_at !== null;
   const isHost = me.id === room.host_player_id;
+  useSoundUnlock(isHost);
   const hostName =
     players.find((p) => p.id === room.host_player_id)?.nickname ?? null;
 
@@ -193,7 +202,12 @@ export function PlayView({
       // full table that scrolls cannot carry it below the fold. SHELL keeps
       // its strip clear on everyone's phone. See pause-overlay.tsx.
       footer={
-        isHost ? <PauseButton onPause={() => actions.setPaused(true)} /> : null
+        <PlayFooter>
+          {isHost && room.status === "in_progress" ? (
+            <PauseButton onPause={() => actions.setPaused(true)} />
+          ) : null}
+          <SoundToggle />
+        </PlayFooter>
       }
     >
       <PhaseBanner
@@ -204,7 +218,11 @@ export function PlayView({
       />
 
       {/* Directly under the clock, because the clock is what it acts on. */}
-      {room.phase === "day_discussion" && callersCount > 0 ? (
+      {/* Not on the finale, which borrows this phase after the game is over
+          (play-screen.tsx). */}
+      {room.phase === "day_discussion" &&
+      room.status === "in_progress" &&
+      callersCount > 0 ? (
         <div className="mt-3">
           <VoteCall
             count={voteCalls.length}
@@ -284,13 +302,22 @@ export function PlayView({
           />
         )}
 
-        {room.phase === "day_result" && (
-          <SpectatorGrid
-            players={players}
-            meId={me.id}
-            onSelectMe={() => setPeeking(true)}
-          />
-        )}
+        {room.phase === "day_result" &&
+          (lynchedId ? (
+            <LynchReveal
+              key={room.day_number}
+              players={players}
+              targetId={lynchedId}
+              meId={me.id}
+              onSelectMe={() => setPeeking(true)}
+            />
+          ) : (
+            <SpectatorGrid
+              players={players}
+              meId={me.id}
+              onSelectMe={() => setPeeking(true)}
+            />
+          ))}
       </div>
 
       {/* Your own card, face up, from tapping it in the grid above. */}

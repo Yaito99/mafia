@@ -125,6 +125,8 @@ export const ar: Dictionary = {
     roomCode: "رمز الغرفة",
     copyCode: "نسخ رمز الغرفة",
     copyFailed: "تعذّر النسخ",
+    copyLink: "نسخ رابط الدعوة",
+    linkCopied: "تم نسخ الرابط",
     playerCount: (seated: number, total: number) =>
       `اللاعبون ${seated}/${total}`,
     // Phrased as a label rather than "N ready", which would need agreement.
@@ -209,6 +211,10 @@ export const ar: Dictionary = {
     called: "طلبت التصويت",
   },
 
+  sound: {
+    label: "الصوت",
+  },
+
   pause: {
     action: "أوقف اللعبة",
     paused: "موقوفة",
@@ -265,6 +271,7 @@ export const ar: Dictionary = {
   reveal: {
     srSurvived: (name: string) => `تعرّض ${name} لهجوم ونجا.`,
     srKilled: (name: string) => `قُتل ${name}.`,
+    srLynched: (name: string) => `أُلقي ${name} في البئر.`,
   },
 
   log: {

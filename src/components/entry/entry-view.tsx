@@ -16,6 +16,11 @@ import { useErrorText, useT } from "@/lib/i18n/provider";
 /** Matches gen_room_code() in supabase/migrations/0002_helpers.sql. */
 const CODE_ALPHABET = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
 
+/** Whatever was typed, pasted or linked, as far as it could be a room code. */
+export function cleanCode(raw: string): string {
+  return raw.toUpperCase().replace(CODE_ALPHABET, "").slice(0, 6);
+}
+
 /** Left, right, then the one in front. Three of the twenty, no more than that. */
 const LINEUP = { left: 7, right: 2, front: 3 };
 
@@ -76,8 +81,8 @@ export interface EntryActions {
  * The entry screen, as a function of state alone.
  *
  * `initialNickname` / `initialCode` / `initialMode` seed the local form state
- * once. /mock uses them to show each step without clicking through, and a
- * shared join link would use them too.
+ * once. /mock uses them to show each step without clicking through, and an
+ * invite link uses them to arrive with the code filled in.
  */
 export function EntryView({
   actions,
@@ -163,14 +168,7 @@ export function EntryView({
             <Input
               id="code"
               value={code}
-              onChange={(e) =>
-                setCode(
-                  e.target.value
-                    .toUpperCase()
-                    .replace(CODE_ALPHABET, "")
-                    .slice(0, 6),
-                )
-              }
+              onChange={(e) => setCode(cleanCode(e.target.value))}
               placeholder={t.entry.codePlaceholder}
               autoCapitalize="characters"
               autoComplete="off"

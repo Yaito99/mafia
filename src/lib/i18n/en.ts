@@ -123,6 +123,8 @@ export const en = {
     roomCode: "Room code",
     copyCode: "Copy room code",
     copyFailed: "Could not copy",
+    copyLink: "Copy invite link",
+    linkCopied: "Link copied",
     playerCount: (seated: number, total: number) =>
       `Players ${seated}/${total}`,
     readyCount: (ready: number) => `${ready} ready`,
@@ -224,6 +226,11 @@ export const en = {
     called: "You called the vote",
   },
 
+  /** A pressed button, so the label names the thing and not the action. */
+  sound: {
+    label: "Sound",
+  },
+
   pause: {
     /** The host's control at the foot of every in-game screen. */
     action: "Pause game",
@@ -284,6 +291,7 @@ export const en = {
     /** Screen-reader only — the reveal is otherwise pure motion. */
     srSurvived: (name: string) => `${name} was attacked and survived.`,
     srKilled: (name: string) => `${name} was killed.`,
+    srLynched: (name: string) => `${name} was thrown down the well.`,
   },
 
   log: {

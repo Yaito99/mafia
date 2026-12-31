@@ -124,6 +124,19 @@ role colour stays confined to the role card and the endgame.
 > `attacked` from the `night_result` body when `protected` is true — the animation then
 > simply does not play on a saved night.
 
+**The verdict is animated too.** When the vote puts somebody out, `DAY_RESULT` opens on
+their card lifting out of the grid, being kicked, tumbling into a well, and a splash. It
+plays once, with no shuffle first: the table chose them in the open. A tie shows the plain
+grid. A death that ends the game skips `DAY_DISCUSSION` or `DAY_RESULT`, so the client
+plays its reveal first and then moves to the end screen (`lynch-reveal.tsx`,
+`play-screen.tsx`).
+
+**Sound.** The kill, the save and the verdict each have a sting, and the night has music.
+The phones share a room, so only the host's starts with sound on; every phone has the same
+switch at the foot of the screen. Sounds follow what the whole table is shown, never a role
+or a tap (`src/lib/sound.ts`). They are original, written by `scripts/make-sounds.mjs`, and
+any of them can be replaced by a file of the same name in `public/sounds/`.
+
 ### 2.7 Night secrecy protocol (the co-located threat model)
 
 With everyone in one room, the leak is not the network — it is **who is touching their

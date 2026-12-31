@@ -16,6 +16,7 @@ import {
   type OfficerVerdict,
 } from "@/components/game/officer-verdict";
 import { useT } from "@/lib/i18n/provider";
+import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import type { Player } from "@/types/database";
 
@@ -100,7 +101,8 @@ interface ManualReveal {
   run: number;
 }
 
-const ManualRevealContext = createContext<ManualReveal>({
+/** Shared with lynch-reveal.tsx, so one button in /mock drives both. */
+export const ManualRevealContext = createContext<ManualReveal>({
   manual: false,
   run: 0,
 });
@@ -195,6 +197,7 @@ export function NightReveal({
       // lint rightly rejects. One mechanism for every transition.
       at(0, () => {
         setHighlightId(targetId);
+        playSound("kill");
         setPhase(outcome === "saved" ? "revived" : "fallen");
       });
       return clear;
@@ -227,13 +230,21 @@ export function NightReveal({
     const slashAt = focusAt + GROW_MS;
     const fallenAt = slashAt + SLASH_MS;
 
-    at(focusAt, () => setPhase("focus"));
+    at(focusAt, () => {
+      setPhase("focus");
+      // Starts with the lift, not the slash: the first GROW_MS of the recording
+      // is the breath in, and its hit lands as the cut is drawn.
+      playSound("kill");
+    });
     at(slashAt, () => setPhase("slash"));
     at(fallenAt, () => setPhase("fallen"));
 
     if (outcome === "saved") {
       const revivedAt = fallenAt + FALLEN_MS;
-      at(revivedAt, () => setPhase("revived"));
+      at(revivedAt, () => {
+        setPhase("revived");
+        playSound("saved");
+      });
       at(revivedAt + REVIVE_MS, () => setPhase("done"));
     } else {
       at(fallenAt + FALLEN_MS + LINGER_MS, () => setPhase("done"));
@@ -353,6 +364,8 @@ export function NightReveal({
         ) : null}
       </AnimatePresence>
 
+      {phase === "cycling" && target ? <PreloadFace player={target} /> : null}
+
       {/* Deliberately outside AnimatePresence — see the note above. */}
       {focused && target ? (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
@@ -386,11 +399,13 @@ export function NightReveal({
 }
 
 /**
+ * Also the card in lynch-reveal.tsx.
+ *
  * One card, rendered either in the grid or centred and enlarged. Shared so the
  * two states cannot drift, and so `layoutId` has an identical subtree to
  * interpolate between.
  */
-function RevealCard({
+export function RevealCard({
   layoutId,
   player,
   dead,
@@ -402,7 +417,8 @@ function RevealCard({
   big = false,
   className,
 }: {
-  layoutId: string;
+  /** Omit for a card that should not fly to or from anywhere. */
+  layoutId?: string;
   player: Player;
   dead: boolean;
   /** Where the roulette is right now, during the cycling phase only. */
@@ -518,6 +534,27 @@ function RevealCard({
 
       {revived ? <span className="night-revive" aria-hidden /> : null}
     </motion.div>
+  );
+}
+
+/**
+ * Fetches the centred card's portrait before the card is there to show it. It
+ * is a larger file than the grid's, and without this a slow phone lifts out an
+ * empty frame.
+ */
+export function PreloadFace({ player }: { player: Player }) {
+  return (
+    <span
+      className="pointer-events-none invisible fixed inset-0 flex"
+      aria-hidden
+    >
+      <PortraitPlate
+        avatarId={player.avatar_id}
+        nickname={player.nickname}
+        sizes="264px"
+        quality={90}
+      />
+    </span>
   );
 }
 

@@ -555,6 +555,67 @@
     transition: filter 1400ms ease-out;
   }
 
+  /* --- Down the well --------------------------------------------------------
+     Verdict only (src/components/game/lynch-reveal.tsx). Reduced motion never
+     mounts either of these.
+
+     cqh, not dvh: the overlay is the size container. The card starts 80px
+     above its middle and has to finish 60px above its foot, which is behind the
+     near wall of the well at every width. The recording is cut to this: the
+     kick at 10%, and the splash 450ms after the end. */
+  .lynch-throw {
+    animation: lynch-throw 1500ms linear forwards;
+  }
+
+  @keyframes lynch-throw {
+    0% {
+      transform: none;
+      animation-timing-function: ease-out;
+    }
+    /* Drawn back, then the boot. */
+    10% {
+      transform: translate(-10px, 6px) rotate(-5deg);
+      animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1);
+    }
+    48% {
+      transform: translate(26px, -13cqh) rotate(170deg) scale(0.68);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+    }
+    100% {
+      transform: translate(0, calc(50cqh + 20px)) rotate(500deg) scale(0.3);
+    }
+  }
+
+  .lynch-drop {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    margin: -4px;
+    border-radius: 9999px;
+    background: var(--color-bone-300);
+    opacity: 0;
+    animation: lynch-drop 700ms linear var(--drop-delay) forwards;
+  }
+
+  /* Up and out, then back into the dark. Each half has its own easing, which
+     is all a thrown drop of water is. */
+  @keyframes lynch-drop {
+    0% {
+      transform: translate(0, 20px) scale(0.6);
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+    }
+    50% {
+      transform: translate(calc(var(--drop-x) * 0.6), var(--drop-y));
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+    }
+    100% {
+      transform: translate(var(--drop-x), 30px) scale(0.5);
+      opacity: 0.6;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .is-dead {
       transition: none;

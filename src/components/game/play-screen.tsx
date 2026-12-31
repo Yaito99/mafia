@@ -1,16 +1,37 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ScreenLoader } from "@/components/shared/screen-loader";
 import { PlayView, type PlayActions } from "@/components/game/play-view";
 import { useRoom } from "@/lib/hooks/use-room";
 import { usePhaseClock } from "@/lib/hooks/use-phase-clock";
+import { useNightMusic } from "@/lib/sound";
 import { useWakeLock } from "@/lib/hooks/use-wake-lock";
 import { supabase } from "@/lib/supabase/client";
 import { useT } from "@/lib/i18n/provider";
-import type { Player } from "@/types/database";
+import type { GamePhase } from "@/lib/game/phases";
+import type { GameLogEntry, Player } from "@/types/database";
+
+/** Long enough for either reveal to finish, and a second to take it in. */
+const FINALE_MS = 6500;
+
+/**
+ * The phase whose reveal shows how the game was decided, or null if there is
+ * nothing to show.
+ *
+ * The death that ends a game takes the room straight to `ended`, past the
+ * screen that would have played it, and it is the one the table most wants to
+ * see.
+ */
+function finalePhase(logs: GameLogEntry[]): GamePhase | null {
+  const last = logs.findLast(
+    (l) => l.kind === "night_result" || l.kind === "lynch_result",
+  );
+  if (!last?.body.died) return null;
+  return last.kind === "lynch_result" ? "day_result" : "day_discussion";
+}
 
 /**
  * Data wrapper for the in-game screens: room snapshot, phase clock, wake lock,
@@ -28,11 +49,28 @@ export function PlayScreen() {
 
   const { remaining, pausedFor } = usePhaseClock(room, state.clockOffsetMs);
   useWakeLock(Boolean(room) && room?.status === "in_progress");
+  // Here rather than in PlayView, so /mock does not play it.
+  useNightMusic(room?.phase === "night" && room.paused_at === null);
+
+  const finale = room?.status === "finished" ? finalePhase(state.logs) : null;
+  // Only for a phone that was here when it happened. One that reloads later, or
+  // comes back to this screen, goes straight on.
+  const sawPlay = useRef(false);
 
   useEffect(() => {
-    if (room?.status === "finished") router.replace(`/room/${code}/end`);
+    if (room?.status === "in_progress") sawPlay.current = true;
     if (room?.status === "lobby") router.replace(`/room/${code}`);
-  }, [room?.status, code, router]);
+    if (room?.status !== "finished") return;
+
+    const timer = window.setTimeout(
+      () => {
+        sawPlay.current = false;
+        router.replace(`/room/${code}/end`);
+      },
+      finale && sawPlay.current ? FINALE_MS : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [room?.status, finale, code, router]);
 
   useEffect(() => {
     if (!loading && !room) {
@@ -77,7 +115,7 @@ export function PlayScreen() {
 
   return (
     <PlayView
-      room={room}
+      room={finale ? { ...room, phase: finale } : room}
       players={state.players}
       me={me}
       role={role}
