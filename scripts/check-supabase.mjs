@@ -25,27 +25,36 @@ const TABLES = [
   "vote_calls",
 ];
 
-const RPCS = [
-  "server_now",
-  "create_room",
-  "join_room",
-  "set_profile",
-  "toggle_ready",
-  "update_config",
-  "leave_room",
-  "start_game",
-  "rematch",
-  "submit_night_action",
-  "cast_vote",
-  "toggle_vote_call",
-  "advance_phase",
-  "force_advance",
-  "set_pause",
-  "my_mafia_team",
-  "final_roles",
-  "add_bot",
-  "remove_bot",
-];
+/** A room and player that do not exist, so every probe below is refused. */
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+const ROOM = { p_room_id: NOBODY };
+
+/**
+ * Each function with its real argument names. PostgREST looks a function up by
+ * name AND arguments, so leaving them out reports a function that exists as
+ * missing. The values are ones the function itself rejects.
+ */
+const RPCS = {
+  server_now: {},
+  create_room: { p_nickname: "", p_avatar_id: 0, p_config: null },
+  join_room: { p_code: "", p_nickname: "" },
+  set_profile: { ...ROOM, p_nickname: "", p_avatar_id: 0 },
+  toggle_ready: ROOM,
+  update_config: { ...ROOM, p_config: null },
+  leave_room: ROOM,
+  start_game: ROOM,
+  rematch: ROOM,
+  submit_night_action: { ...ROOM, p_target_player_id: NOBODY },
+  cast_vote: { ...ROOM, p_target_player_id: null },
+  toggle_vote_call: ROOM,
+  advance_phase: ROOM,
+  force_advance: ROOM,
+  set_pause: { ...ROOM, p_paused: false },
+  my_mafia_team: ROOM,
+  final_roles: ROOM,
+  add_bot: { ...ROOM, p_nickname: "" },
+  remove_bot: { ...ROOM, p_player_id: NOBODY },
+};
 
 function loadEnv(path) {
   const env = {};
@@ -168,16 +177,16 @@ if (missingTables.length) info(`missing: ${missingTables.join(", ")}`);
 // --- 4. functions ----------------------------------------------------------
 
 const missingRpcs = [];
-for (const fn of RPCS) {
-  // Called with deliberately empty args: a missing function reports PGRST202
-  // ("could not find the function"), whereas an existing one fails on
-  // arguments or raises from inside. Only the former means it isn't there.
-  const { error } = await sb.rpc(fn, {});
+for (const [fn, args] of Object.entries(RPCS)) {
+  // A missing function reports PGRST202 ("could not find the function"),
+  // whereas an existing one answers or raises from inside. Only the former
+  // means it isn't there.
+  const { error } = await sb.rpc(fn, args);
   if (error && error.code === "PGRST202") missingRpcs.push(fn);
 }
 record(
   missingRpcs.length === 0,
-  `functions present (${RPCS.length})`,
+  `functions present (${Object.keys(RPCS).length})`,
   missingRpcs.length
     ? `Missing functions: ${missingRpcs.join(", ")}. Run the newest files in supabase/migrations/ (add_bot and remove_bot are 0013_bots.sql).`
     : null,
@@ -205,13 +214,10 @@ record(
 
 // Internals must refuse a player outright. check_winner stands in for the rest:
 // it only reads, so asking is harmless even where the answer is wrongly yes.
-const { error: internalError } = await sb.rpc("check_winner", {
-  p_room_id: "00000000-0000-0000-0000-000000000000",
-});
+const { error: internalError } = await sb.rpc("check_winner", ROOM);
 record(
-  Boolean(internalError) && /permission denied|PGRST202/i.test(
-    `${internalError.code} ${internalError.message}`,
-  ),
+  // 42501 is "permission denied". Any other error proves nothing.
+  internalError?.code === "42501",
   "resolution internals are not callable by a player",
   "Players can call resolve_night() directly. Run 0014_lock_internals.sql.",
 );
